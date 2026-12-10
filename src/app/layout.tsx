@@ -11,7 +11,10 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <footer className="copy">© {new Date().getFullYear()} Kaiso-Ink. All rights reserved. Stories, prompts and parent guidance are for use inside this app only and may not be copied or shared. Only the child's worksheet and artwork pages may be printed for your own family.</footer>
+      </body>
     </html>
   );
 }

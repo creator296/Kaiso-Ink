@@ -4,8 +4,48 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase, type Content, type Learner, type WeekConfig } from "@/lib/supabase";
 import Rings from "./Rings";
 
+// Focus Boosters are switched off for this first test. Set to true to bring them back.
+const BOOSTERS_ON = false;
+
 function mmss(s: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function dur(sec: number) {
+  if (sec < 60) return `${sec} seconds`;
+  const m = Math.floor(sec / 60), r = sec % 60;
+  return r ? `${m} minutes ${r} seconds` : `${m} minute${m > 1 ? "s" : ""}`;
+}
+
+function howItWorks(cfg: WeekConfig, step: number): string[] {
+  const n = cfg.rounds_per_session, t = dur(cfg.ceiling_seconds);
+  if (cfg.week_mode === "reading_preview")
+    return [
+      "Sit beside your child. Nobody writes today.",
+      `Today is ${n} short reading rounds. Each round has a ${t} timer. The timer is only a helper.`,
+      "Tap Start round. Read the story aloud together, or let your child read while you follow along.",
+      "When the round ends, tap Round complete. Let your child take a breath before the next one.",
+      "After the last round, choose coloring or the spoken question, then do the small job together.",
+      "Tap Complete today. If today was too hard, tap Hard day instead. Both are fine.",
+    ];
+  if (cfg.week_mode === "harvest")
+    return [
+      "This is the harvest week. Your child copies the chapter in one long, calm round.",
+      `Set aside up to ${t}. The timer is a helper, not a deadline.`,
+      "Tap Start round. Sit beside your child and stay quiet. Do not correct as they write.",
+      "When your child is done, or time is up, tap Round complete, then choose coloring or the spoken question.",
+      "Do the small job together, then tap Complete today.",
+    ];
+  const unit = cfg.round_step_unit === "none" ? "" : ` ${cfg.round_step_unit}`;
+  return [
+    "Sit beside your child with the printed worksheet, a pencil and the story on screen.",
+    `Today is ${n} rounds. Each round has a ${t} timer. The timer is only a helper.`,
+    `Round 1 is the baseline: your child copies as much as feels comfortable. Each round after that, ask for ${step}${unit} more than the round before. The screen shows today's target.`,
+    "Tap Start round. Stay quiet and sit still. Do not correct while they write.",
+    "When the round ends, tap Round complete. Offer a sip of water or a stretch, then start the next round.",
+    "After the last round, choose coloring or the spoken question, then do the small job together.",
+    "Tap Complete today. If today was too hard, tap Hard day instead. Both are fine.",
+  ];
 }
 
 function Paragraphs({ text }: { text: string }) {
@@ -106,7 +146,7 @@ export default function Today({
   const ceiling = cfg?.ceiling_seconds ?? 60;
   const reading = cfg?.week_mode === "reading_preview";
   const isCurrent = viewW === learner.current_week && viewS === learner.current_session;
-  const boost = !!cfg?.booster_session_numbers?.includes(viewS);
+  const boost = BOOSTERS_ON && !!cfg?.booster_session_numbers?.includes(viewS);
   const step = boost ? cfg?.booster_round_step_value ?? 0 : cfg?.round_step_value ?? 0;
   const daysDone = viewW === learner.current_week ? learner.current_session - 1 : viewW < learner.current_week ? 7 : 0;
 
@@ -240,6 +280,14 @@ export default function Today({
           )}
           {c && (
             <>
+              {cfg && (
+                <div className="card">
+                  <h2>What to do today</h2>
+                  <ol className="how">
+                    {howItWorks(cfg, step).map((t, i) => <li key={i}>{t}</li>)}
+                  </ol>
+                </div>
+              )}
               <div className="card story">
                 <h2>{reading ? "Story · reading" : "Chapter · read, then copy"}</h2>
                 <h3 className="stitle">{c.story_title}</h3>
