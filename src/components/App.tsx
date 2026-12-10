@@ -5,6 +5,13 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase, type Learner } from "@/lib/supabase";
 import Today from "./Today";
 
+const LAST = "kaiso:lastChild";
+
+function Brand() {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img className="logo" src="/logo.png" alt="Kaiso-Ink" style={{ height: 44, marginBottom: 6 }} />;
+}
+
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
@@ -26,7 +33,12 @@ export default function App() {
       .from("learners")
       .select("id,learner_code,bravery_name,age,track,current_week,current_session,completed_sessions_count")
       .order("created_at");
-    setLearners((data as Learner[]) ?? []);
+    const list = (data as Learner[]) ?? [];
+    setLearners(list);
+    try {
+      const last = localStorage.getItem(LAST);
+      setActiveId((cur) => cur ?? (last && list.some((l) => l.id === last) ? last : list.length === 1 ? list[0].id : null));
+    } catch { /* ignore */ }
   }, []);
 
   useEffect(() => {
@@ -37,11 +49,12 @@ export default function App() {
   if (!session) return <Login />;
 
   const active = learners.find((l) => l.id === activeId) ?? null;
+  if (active) { try { localStorage.setItem(LAST, active.id); } catch { /* ignore */ } }
 
   if (!active || adding) {
     return (
       <div className="narrow stack">
-        <h1 style={{ fontSize: 22 }}>Kaiso-Ink</h1>
+        <Brand />
         {learners.length > 0 && !adding && (
           <div className="card">
             <h2>Choose a child</h2>
@@ -74,8 +87,8 @@ export default function App() {
     <Today
       learner={active}
       onChange={loadLearners}
-      onSwitch={() => setActiveId(null)}
-      onSignOut={() => supabase.auth.signOut()}
+      onSwitch={() => { try { localStorage.removeItem(LAST); } catch { /* ignore */ } setActiveId(null); }}
+      onSignOut={() => { try { localStorage.removeItem(LAST); } catch { /* ignore */ } void supabase.auth.signOut(); setActiveId(null); }}
     />
   );
 }
@@ -97,7 +110,7 @@ function Login() {
 
   return (
     <form className="narrow stack" onSubmit={submit}>
-      <h1 style={{ fontSize: 22 }}>Kaiso-Ink</h1>
+      <Brand />
       <p className="note">A calm daily sitting habit, with you beside your child. Private tester access.</p>
       <div><label htmlFor="em">Email</label><input id="em" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
       <div><label htmlFor="pw">Password</label><input id="pw" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>

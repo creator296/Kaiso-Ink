@@ -13,7 +13,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         {children}
-        <footer className="copy">© {new Date().getFullYear()} Kaiso-Ink. All rights reserved. Stories, prompts and parent guidance are for use inside this app only and may not be copied or shared. Only the child's worksheet and artwork pages may be printed for your own family.</footer>
+        <footer className="copy">© {new Date().getFullYear()} Kaiso-Ink · The Capable Parent Method · kaiso-ink.com · All rights reserved · For your own family's use only. Stories, prompts and parent guidance may not be copied or shared. Only the child's worksheet and artwork pages may be printed for your own family.</footer>
       </body>
     </html>
   );
