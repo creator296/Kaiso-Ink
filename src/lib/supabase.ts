@@ -37,6 +37,8 @@ export type Content = {
   hunt_line: string | null;
   epigraph_text: string | null;
   epigraph_source: string | null;
+  pattern_path: string | null;
+  pattern_alt: string | null;
 };
 
 export type WeekConfig = {

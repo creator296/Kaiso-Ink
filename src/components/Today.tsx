@@ -117,7 +117,7 @@ export default function Today({
     setContent(undefined);
     supabase
       .from("daily_content")
-      .select("week_number,session_number,story_title,story_text,theme,sensory_words,noticing_prompt,contribution_task,contribution_minutes,parent_intention,say_aloud,spoken_question,for_you_card,hunt_line,epigraph_text,epigraph_source")
+      .select("week_number,session_number,story_title,story_text,theme,sensory_words,noticing_prompt,contribution_task,contribution_minutes,parent_intention,say_aloud,spoken_question,for_you_card,hunt_line,epigraph_text,epigraph_source,pattern_path,pattern_alt")
       .eq("track", learner.track)
       .eq("week_number", viewW)
       .eq("session_number", viewS)
@@ -438,7 +438,12 @@ export default function Today({
                     </div>
                     {choice === "art" ? (
                       <>
-                        <div className="ph">{learner.track === "younger" ? "Coloring page" : "Pattern page"}: picture coming</div>
+                        {c.pattern_path ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img className="art" src={c.pattern_path} alt={c.pattern_alt ?? "Today's coloring page"} />
+                        ) : (
+                          <div className="ph">{learner.track === "younger" ? "Coloring page" : "Pattern page"}: picture coming</div>
+                        )}
                         {c.hunt_line && <div className="hunt"><b>Optional hunt:</b> {c.hunt_line} <span className="note">(child may skip)</span></div>}
                       </>
                     ) : (

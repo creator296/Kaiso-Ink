@@ -77,3 +77,4 @@ label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 .parentbox{border:2px solid var(--orange);background:#1a1722;box-shadow:0 0 0 3px #fb923c22}
 .parentbox h2{color:var(--orange)}
 .plabel{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1a1722;background:var(--orange);border-radius:999px;padding:3px 10px;margin-bottom:8px}
+.art{display:block;width:100%;max-width:520px;height:auto;margin:6px auto;border-radius:12px;background:#fff}
