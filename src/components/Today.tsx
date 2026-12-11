@@ -97,7 +97,7 @@ function howItWorks(cfg: WeekConfig, step: number, win: number): string[] {
     "Sit beside your child with the printed worksheet, a pencil and the story on screen.",
     `Today is ${n} rounds. Each round has a ${t} timer. The timer is only a helper.`,
     `Round 1 is the baseline: your child copies as much as feels comfortable. When the round ends, count the words and enter that number on the screen.`,
-    `After that, the chapter text lights up the baseline in light blue and the extra letters in gold. Each round adds ${step} more ${unitLabel(step, cfg.round_step_unit)} than the round before. You do not need to count.`,
+    `After that, the chapter text lights up the baseline in green and the extra letters in gold. Each round adds ${step} more ${unitLabel(step, cfg.round_step_unit)} than the round before. You do not need to count.`,
     "Tap Start round. Stay quiet and sit still. Do not correct while they write.",
     "When your child reaches the gold mark, tap Target reached. Never ask for extra once the mark is reached.",
     `After the last round, keep sitting calmly until the ${w} sit clock ends. Choose coloring or the spoken question, then do the small job together.`,
@@ -500,7 +500,7 @@ export default function Today({
                   )}
                   {baseWords !== null && showHl && (
                     <div className="hlkey">
-                      <span className="hb">Blue</span> = the baseline words &nbsp;·&nbsp; <span className="ha">Gold</span> = today&apos;s extra letters
+                      <span className="hb">Green</span> = the baseline words &nbsp;·&nbsp; <span className="ha">Gold</span> = today&apos;s extra letters
                     </div>
                   )}
                 </div>
