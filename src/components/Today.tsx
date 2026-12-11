@@ -74,6 +74,8 @@ export default function Today({
   const [tab, setTab] = useState<Tab>("today");
   const [tester, setTester] = useState(false);
   const [testSitMin, setTestSitMin] = useState(0); // tester-only short clock, in minutes (0 = normal)
+  const [testRounds, setTestRounds] = useState(0); // tester-only: fewer rounds per day (0 = normal)
+  const [testRoundSecs, setTestRoundSecs] = useState(0); // tester-only: shorter round timer in seconds (0 = normal)
   const [viewW, setViewW] = useState(learner.current_week);
   const [viewS, setViewS] = useState(learner.current_session);
   const [cfg, setCfg] = useState<WeekConfig | null>(null);
@@ -102,6 +104,10 @@ export default function Today({
     setTester(isTester);
     const m = Number(q.get("sit"));
     setTestSitMin(isTester && m >= 1 && m <= 30 ? Math.floor(m) : 0);
+    const r = Number(q.get("rounds"));
+    setTestRounds(isTester && r >= 1 && r <= 13 ? Math.floor(r) : 0);
+    const rs = Number(q.get("secs"));
+    setTestRoundSecs(isTester && rs >= 5 && rs <= 120 ? Math.floor(rs) : 0);
   }, []);
 
   useEffect(() => {
@@ -172,8 +178,8 @@ export default function Today({
     } catch { /* sound is optional */ }
   }
 
-  const total = cfg?.rounds_per_session ?? 1;
-  const ceiling = cfg?.ceiling_seconds ?? 60;
+  const total = testRounds > 0 ? Math.min(testRounds, cfg?.rounds_per_session ?? 1) : cfg?.rounds_per_session ?? 1;
+  const ceiling = testRoundSecs > 0 ? testRoundSecs : cfg?.ceiling_seconds ?? 60;
   const reading = cfg?.week_mode === "reading_preview";
   const sitWindow = testSitMin > 0 ? testSitMin * 60 : learner.track === "younger" ? 1200 : 1800;
   const isCurrent = viewW === learner.current_week && viewS === learner.current_session;
@@ -318,7 +324,7 @@ export default function Today({
           <select id="ps" value={viewS} onChange={(e) => setViewS(+e.target.value)}>
             {Array.from({ length: 7 }, (_, i) => <option key={i} value={i + 1}>Day {i + 1}</option>)}
           </select>
-          <span className="note">{isCurrent ? "This is your child's real day." : "Preview only: saving is off."}{testSitMin > 0 ? ` Short test clock: ${testSitMin} min.` : ""}</span>
+          <span className="note">{isCurrent ? "This is your child's real day." : "Preview only: saving is off."}{testSitMin > 0 ? ` Short test clock: ${testSitMin} min.` : ""}{testRounds > 0 ? ` Rounds: ${testRounds}.` : ""}{testRoundSecs > 0 ? ` Round timer: ${testRoundSecs} s.` : ""}</span>
         </div>
       )}
 
