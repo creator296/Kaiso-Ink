@@ -102,6 +102,12 @@ label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 .basebox .stepper{display:flex;align-items:center;justify-content:center;gap:14px;margin:8px 0}
 .basebox .stepper button{width:48px;height:48px;font-size:26px}
 .basebox .stepper b{font-size:30px;min-width:56px;text-align:center}
+.rain{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:60}
+.rain span{position:absolute;top:-50px;animation:rainfall ease-in forwards}
+@keyframes rainfall{0%{transform:translateY(0) rotate(-12deg)}25%{transform:translateY(28vh) rotate(12deg)}50%{transform:translateY(56vh) rotate(-12deg)}75%{transform:translateY(84vh) rotate(12deg)}100%{transform:translateY(112vh) rotate(0)}}
+.jiggle{display:inline-block;animation:jig .6s ease-in-out 4}
+@keyframes jig{0%,100%{transform:rotate(-10deg) scale(1)}50%{transform:rotate(10deg) scale(1.25)}}
 @media (prefers-reduced-motion: reduce){
-  .confetti i,.balloons span{animation:none;opacity:0}
+  .confetti i,.balloons span,.rain span{animation:none;opacity:0}
+  .jiggle{animation:none}
 }

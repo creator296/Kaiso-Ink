@@ -34,6 +34,30 @@ export function Confetti({ count = 46 }: { count?: number }) {
   );
 }
 
+export function EmojiRain({ emojis, count = 34 }: { emojis: string[]; count?: number }) {
+  return (
+    <div className="rain" aria-hidden="true">
+      {Array.from({ length: count }, (_, i) => (
+        <span
+          key={i}
+          style={{
+            left: `${(i * 31 + 7) % 96}%`,
+            fontSize: 22 + (i % 4) * 6,
+            animationDelay: `${((i * 47) % 100) / 100 * 1.6}s`,
+            animationDuration: `${2.8 + ((i * 23) % 100) / 100 * 2}s`,
+          }}
+        >
+          {emojis[i % emojis.length]}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export function Fx({ fx, emojis }: { fx: "confetti" | "rain"; emojis: string[] }) {
+  return fx === "rain" && emojis.length > 0 ? <EmojiRain emojis={emojis} /> : <Confetti />;
+}
+
 export function Balloons() {
   const icons = ["🎈", "🎈", "🎈", "🎈", "🎈", "🎈"];
   return (

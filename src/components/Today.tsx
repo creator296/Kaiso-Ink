@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase, type Content, type Learner, type WeekConfig } from "@/lib/supabase";
 import Rings from "./Rings";
 import { AwardIcon, BookletIcon, ClockIcon, NameBadge, PrinterIcon } from "./Icons";
-import { AwardPopup, Confetti } from "./Celebrate";
+import { AwardPopup, Fx } from "./Celebrate";
 import { celebrationFor } from "@/lib/celebrate";
 
 // Focus Boosters are switched off for this first test. Set to true to bring them back.
@@ -348,7 +348,7 @@ export default function Today({
   const c = content;
   const closed = hard || !!finished;
   const timerDone = reading ? sitDone : roundDone;
-  const timerColor = timerDone ? "var(--teal)" : last10 ? "var(--amber)" : "var(--c)";
+  const timerColor = timerDone ? "#c4b5fd" : last10 ? "var(--amber)" : "var(--c)";
   const ringCls = closed ? "ringcard teal" : last10 ? "ringcard amber" : timerDone ? "ringcard teal" : "ringcard";
 
   let target: string;
@@ -465,8 +465,8 @@ export default function Today({
 
               {finished && (
                 <div className="cele">
-                  <Confetti />
-                  <div className="big-word">{celebrationFor(finished.w, finished.s).icon} {celebrationFor(finished.w, finished.s).word}</div>
+                  <Fx fx={celebrationFor(finished.w, finished.s).fx} emojis={celebrationFor(finished.w, finished.s).emojis} />
+                  <div className="big-word"><span className="jiggle">{celebrationFor(finished.w, finished.s).icon}</span> {celebrationFor(finished.w, finished.s).word}</div>
                   <b>Small win time.</b>
                   <p style={{ marginTop: 4 }}>Give a fist bump or a high five, and say one kind sentence about how your child stayed. Tomorrow&apos;s session is ready when you are.</p>
                   {tester && <button className="pri full" style={{ marginTop: 8 }} onClick={() => setFinished(null)}>Tester: open the next day</button>}
