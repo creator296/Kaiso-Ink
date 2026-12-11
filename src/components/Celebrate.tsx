@@ -56,12 +56,16 @@ export function EmojiRain({ emojis, count = 34 }: { emojis: string[]; count?: nu
   );
 }
 
+// Every celebration has bright confetti. If the day has emoji, they fall together with the confetti.
 export function Fx({ fx, emojis }: { fx: FxKind; emojis: string[] }) {
-  const has = emojis.length > 0;
-  if (fx === "balloons") return <><Confetti count={30} /><Balloons /></>;
-  if (fx === "mix" && has) return <><Confetti count={30} /><EmojiRain emojis={emojis} count={24} /></>;
-  if (fx === "rain" && has) return <EmojiRain emojis={emojis} />;
-  return <Confetti />;
+  const has = emojis.length > 0 && fx !== "confetti";
+  return (
+    <>
+      <Confetti count={has ? 40 : 52} />
+      {has && <EmojiRain emojis={emojis} count={18} />}
+      {fx === "balloons" && <Balloons />}
+    </>
+  );
 }
 
 export function Balloons() {
