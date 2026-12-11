@@ -670,6 +670,11 @@ export default function Today({
                         const live = isCurrent && !finished && baseWords !== null ? estWords(baseWords, rounds, step, unitName) : 0;
                         const vals = recs.map((r, i) => (r ? r.w : i + 1 === viewS && live > 0 ? live : 0));
                         const top = Math.max(1, ...vals);
+                        const pos = vals.filter((v) => v > 0);
+                        const lo = pos.length ? Math.min(...pos) : 0;
+                        // Stairs: the lowest day sits low and the highest sits at the top, so growth is easy to see.
+                        // The number on top of each bar is always the true estimate.
+                        const stair = (v: number) => (pos.length < 2 || top === lo ? 45 : Math.round(18 + (50 * (v - lo)) / (top - lo)));
                         const done = recs.filter(Boolean) as DayRec[];
                         const weekTotal = done.reduce((a, r) => a + r.w, 0);
                         const first = done.length ? done[0].w : 0;
@@ -680,7 +685,7 @@ export default function Today({
                               {vals.map((v, i) => (
                                 <div key={i}>
                                   <b>{v > 0 ? v : ""}</b>
-                                  <i className={recs[i] ? "" : v > 0 ? "now" : "todo"} style={{ height: v > 0 ? `${Math.max(8, Math.round((v / top) * 78))}%` : undefined }} />
+                                  <i className={recs[i] ? "" : v > 0 ? "now" : "todo"} style={{ height: v > 0 ? `${stair(v)}%` : undefined }} />
                                   <span>Day {i + 1}</span>
                                 </div>
                               ))}
