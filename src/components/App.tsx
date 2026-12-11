@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase, type Learner } from "@/lib/supabase";
 import Today from "./Today";
+import { NameBadge, symbolFor } from "./Icons";
 
 const LAST = "kaiso:lastChild";
 
@@ -61,7 +62,7 @@ export default function App() {
             <div className="kids">
               {learners.map((l) => (
                 <button key={l.id} onClick={() => setActiveId(l.id)}>
-                  {l.bravery_name} · {l.track} · Week {l.current_week}, Day {l.current_session}
+                  <NameBadge name={l.bravery_name} /> {l.bravery_name} · {l.track} · Week {l.current_week}, Day {l.current_session}
                 </button>
               ))}
             </div>
@@ -155,7 +156,7 @@ function AddChild({ onDone, onCancel }: { onDone: (id: string) => void; onCancel
       <div>
         <label htmlFor="bn">Brave name</label>
         <select id="bn" value={name} onChange={(e) => setName(e.target.value)}>
-          {names.map((n) => <option key={n.name} value={n.name}>{n.name}</option>)}
+          {names.map((n) => <option key={n.name} value={n.name}>{symbolFor(n.name)} {n.name}</option>)}
         </select>
       </div>
       <div>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase, type Content, type Learner, type WeekConfig } from "@/lib/supabase";
 import Rings from "./Rings";
+import { AwardIcon, BookletIcon, ClockIcon, NameBadge, PrinterIcon } from "./Icons";
 
 // Focus Boosters are switched off for this first test. Set to true to bring them back.
 const BOOSTERS_ON = false;
@@ -301,7 +302,7 @@ export default function Today({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="logo" src="/logo.png" alt="Kaiso-Ink" />
         <div className="r">
-          <span className="pill">{learner.bravery_name}</span>
+          <span className="pill"><NameBadge name={learner.bravery_name} /> {learner.bravery_name}</span>
           <button className="pill" onClick={() => setToneOn((v) => !v)} aria-pressed={toneOn}>{toneOn ? "Chime on" : "Chime off"}</button>
         </div>
       </div>
@@ -370,7 +371,7 @@ export default function Today({
                 {!closed && <div className="target">{target}</div>}
                 {!reading && !closed && <div className="note" style={{ textAlign: "center", marginTop: 8 }}>Sitting {mmss(sitSec)} of {mmss(sitWindow)}</div>}
                 <div className="legend">
-                  <span><i className="dot" style={{ background: "var(--a)" }} />Week ({daysDone}/7)</span>
+                  <span><i className="dot" style={{ background: "var(--a)" }} />Days finished this week ({daysDone}/7)</span>
                   {reading ? (
                     <span><i className="dot" style={{ background: "var(--b)" }} />Reading ({readingDone ? 1 : 0}/1)</span>
                   ) : (
@@ -506,8 +507,8 @@ export default function Today({
       </div>
 
       <nav className="nav" aria-label="Main">
-        {([["today", "Today"], ["print", "Print Pack"], ["prep", "Prep Guides"], ["awards", "Awards"]] as [Tab, string][]).map(([k, l]) => (
-          <button key={k} aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>{l}</button>
+        {([["today", "Today", <ClockIcon key="i" />], ["print", "Print Pack", <PrinterIcon key="i" />], ["prep", "Prep Guides", <BookletIcon key="i" />], ["awards", "Awards", <AwardIcon key="i" />]] as [Tab, string, React.ReactNode][]).map(([k, l, icon]) => (
+          <button key={k} aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>{icon}<span>{l}</span></button>
         ))}
       </nav>
     </div>
