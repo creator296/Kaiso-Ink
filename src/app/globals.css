@@ -95,10 +95,10 @@ label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 .awardcard h2{margin:8px 0;font-size:26px}
 .awardcard p{margin:0 0 14px}
 .cele .big-word{font-size:30px;font-weight:800;margin:2px 0}
-.hb{background:#a78bfa59;border-bottom:2px solid #c4b5fd;border-radius:4px;padding:0 2px}
+.hb{background:#bae6fd;color:#0b1120;border-radius:4px;padding:0 3px}
 .ha{background:#fbbf24;color:#0b1120;border-radius:3px;font-weight:700;padding:0 1px}
 .hlkey{font-size:13px;margin:10px 0 0;color:var(--mute);text-align:center}
-.basebox{margin-top:10px;padding:12px;border:1px solid #a78bfa88;border-radius:14px;background:#a78bfa14}
+.basebox{margin-top:10px;padding:12px;border:1px solid #7dd3fc88;border-radius:14px;background:#7dd3fc12}
 .basebox .stepper{display:flex;align-items:center;justify-content:center;gap:14px;margin:8px 0}
 .basebox .stepper button{width:48px;height:48px;font-size:26px}
 .basebox .stepper b{font-size:30px;min-width:56px;text-align:center}
