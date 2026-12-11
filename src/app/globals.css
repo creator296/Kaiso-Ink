@@ -135,3 +135,8 @@ label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
   .confetti i,.balloons span,.rain span{animation:none;opacity:0}
   .jiggle,.dance,.pop,.awardcard .glow,.awardcard .spark,.awardcard .medal{animation:none}
 }
+.weekly .stairs{gap:3px}
+.weekly .stairs span{font-size:10px}
+.weekly .stairs b{font-size:10px}
+.weekly .stairs em.sit{font-style:normal;font-size:10px;color:var(--mute);border:1px dashed #ffffff33;border-radius:6px;padding:2px 3px;margin-bottom:2px}
+.weekly .stairs em.sit.done{color:#34d399;border-color:#34d399}

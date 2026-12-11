@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase, type Content, type Learner, type WeekConfig } from "@/lib/supabase";
 import Rings from "./Rings";
 import { AwardIcon, BookletIcon, ClockIcon, NameBadge, PrinterIcon } from "./Icons";
@@ -87,6 +87,56 @@ function readDay(id: string, w: number, s: number): DayRec | null {
     const t = localStorage.getItem(`ki-day-${id}-${w}-${s}`);
     return t ? (JSON.parse(t) as DayRec) : null;
   } catch { return null; }
+}
+
+// Week-to-week picture: one column for each of the 13 weeks. Weeks 3-12 show estimated words;
+// weeks 1, 2 and 13 show the sit time. Totals are read from this device for now.
+function WeeklyGraphic({ id, track, viewW, currentW, liveWords, refresh }: { id: string; track: string; viewW: number; currentW: number; liveWords: number; refresh: number }) {
+  const totals = useMemo(() => Array.from({ length: 13 }, (_, i) => {
+    let sum = 0;
+    for (let d = 1; d <= 7; d++) { const r = readDay(id, i + 1, d); if (r) sum += r.w; }
+    return sum;
+  }), [id, viewW, refresh]);
+  const sitMin = track === "younger" ? 20 : 30;
+  const val = (w: number) => (w >= 3 && w <= 12 ? totals[w - 1] + (w === viewW ? liveWords : 0) : 0);
+  const top = Math.max(1, ...Array.from({ length: 13 }, (_, i) => val(i + 1)));
+  const thisW = val(viewW);
+  const lastW = viewW >= 4 && viewW <= 12 ? val(viewW - 1) : 0;
+  return (
+    <div className="card progress weekly">
+      <h2>Your child&apos;s weeks</h2>
+      <div className="stairs" role="img" aria-label="Estimated words written in each of the 13 weeks">
+        {Array.from({ length: 13 }, (_, i) => {
+          const w = i + 1;
+          const isWords = w >= 3 && w <= 12;
+          const v = val(w);
+          if (!isWords) {
+            return (
+              <div key={w}>
+                <em className={`sit ${w < currentW ? "done" : ""}`}>{w < currentW ? "✓ " : ""}{sitMin}m</em>
+                <span>W{w}</span>
+              </div>
+            );
+          }
+          return (
+            <div key={w}>
+              <b>{v > 0 ? v : ""}</b>
+              <i className={w === viewW ? (v > 0 ? "now" : "todo") : v > 0 ? "" : "todo"} style={{ height: v > 0 ? `${Math.max(8, Math.round((v / top) * 78))}%` : undefined }} />
+              <span>W{w}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="stat">
+        {viewW >= 3 && viewW <= 12 && thisW > 0 && <div><b>{thisW}</b>words this week so far</div>}
+        {lastW > 0 && <div><b>{lastW}</b>words last week</div>}
+        {lastW > 0 && thisW > lastW && <div><b>+{thisW - lastW}</b>more than last week</div>}
+      </div>
+      <p className="note" style={{ margin: "8px 0 0" }}>
+        Weeks 1, 2 and 13 are sit time ({sitMin} minutes). Weeks 3 to 12 show estimated words, counted from the baseline and the extra letters. Your child is only compared with your child.
+      </p>
+    </div>
+  );
 }
 
 function howItWorks(cfg: WeekConfig, step: number, win: number): string[] {
@@ -677,6 +727,7 @@ export default function Today({
                     )}
                   </div>
                   )}
+                  <WeeklyGraphic id={learner.id} track={learner.track} viewW={viewW} currentW={learner.current_week} liveWords={isCurrent && !finished && baseWords !== null ? estWords(baseWords, rounds, step, unitName) : 0} refresh={chapterWords} />
                   <div className="card">
                     <h2>Small job together</h2>
                     <p style={{ margin: "0 0 4px" }}>{c.contribution_task}</p>
