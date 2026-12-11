@@ -17,7 +17,7 @@ function mmss(s: number) {
 function dur(sec: number) {
   if (sec < 60) return `${sec} seconds`;
   const m = Math.floor(sec / 60), r = sec % 60;
-  return r ? `${m} minutes ${r} seconds` : `${m} minute${m > 1 ? "s" : ""}`;
+  return r ? `${m} minute${m > 1 ? "s" : ""} ${r} seconds` : `${m} minute${m > 1 ? "s" : ""}`;
 }
 
 // "1 letter", "2 letters"
@@ -100,7 +100,7 @@ function howItWorks(cfg: WeekConfig, step: number, win: number): string[] {
     `After that, the chapter text lights up the baseline in green and the extra letters in gold. Each round adds ${step} more ${unitLabel(step, cfg.round_step_unit)} than the round before. You do not need to count.`,
     "Tap Start round. Stay quiet and sit still. Do not correct while they write.",
     "When your child reaches the gold mark, tap Target reached. Never ask for extra once the mark is reached.",
-    `After the last round, keep sitting calmly until the ${w} sit clock ends. Choose coloring or the spoken question, then do the small job together.`,
+    `After the last round, keep sitting calmly until the sit clock ends (${w}). Choose coloring or the spoken question, then do the small job together.`,
     "When the sit clock ends, tap Complete today. If today was too hard, tap Hard day instead. Both are fine.",
   ];
 }
@@ -217,10 +217,10 @@ export default function Today({
 
   // The clock uses real timestamps, so it stays correct if the phone screen sleeps.
   useEffect(() => {
-    if (sitStart === null) return;
+    if (sitStart === null && roundStart === null) return;
     const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
-  }, [sitStart]);
+  }, [sitStart, roundStart]);
 
   useEffect(() => {
     if (finished && (learner.current_week !== finished.w || learner.current_session !== finished.s)) return;
@@ -310,7 +310,7 @@ export default function Today({
     if (roundStart !== null) { setRoundBase((b) => b + (Date.now() - roundStart)); setRoundStart(null); }
     setSitDone(true);
     chime();
-    setMsg("The sit is complete. Well done.");
+    setMsg(reading || allDone ? "The sit is complete. Well done." : "Sit time is up. Finish the rounds that are left, then tap Complete today.");
   }
 
   useEffect(() => {
@@ -363,7 +363,7 @@ export default function Today({
 
   let mainLabel = "Start";
   let mainAction: () => void = startSit;
-  let mainOff = locked || sitDone || needBase;
+  let mainOff = locked || needBase || (sitDone && (reading || allDone));
   if (reading) {
     if (sitting) { mainLabel = "Pause"; mainAction = pauseAll; }
     else if (sitMs > 0) { mainLabel = "Resume"; mainAction = startSit; }
