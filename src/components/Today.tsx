@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase, type Content, type Learner, type WeekConfig } from "@/lib/supabase";
 import Rings from "./Rings";
 
@@ -17,16 +17,16 @@ function dur(sec: number) {
   return r ? `${m} minutes ${r} seconds` : `${m} minute${m > 1 ? "s" : ""}`;
 }
 
-function howItWorks(cfg: WeekConfig, step: number): string[] {
-  const n = cfg.rounds_per_session, t = dur(cfg.ceiling_seconds);
+function howItWorks(cfg: WeekConfig, step: number, win: number): string[] {
+  const n = cfg.rounds_per_session, t = dur(cfg.ceiling_seconds), w = dur(win);
   if (cfg.week_mode === "reading_preview")
     return [
       "Sit beside your child. Nobody writes today.",
-      `Today is ${n} short reading rounds. Each round has a ${t} timer. The timer is only a helper.`,
-      "Tap Start round. Read the story aloud together, or let your child read while you follow along.",
-      "When the round ends, or your child finishes early, tap Target reached. Let your child take a breath before the next one.",
-      "After the last round, choose coloring or the spoken question, then do the small job together.",
-      "Tap Complete today. If today was too hard, tap Hard day instead. Both are fine.",
+      `Today's sit is ${w}. Tap Start and the sit clock begins. The aim is a calm, comfortable sit.`,
+      "Read the story aloud together, or let your child read while you follow along.",
+      "When the reading is finished, even if it is early, tap We finished reading.",
+      "Keep sitting calmly until the clock ends. Choose coloring or the spoken question, then do the small job together.",
+      "When the sit clock ends, Complete today opens. If today was too hard, tap Hard day instead. Both are fine.",
     ];
   if (cfg.week_mode === "harvest")
     return [
@@ -34,7 +34,7 @@ function howItWorks(cfg: WeekConfig, step: number): string[] {
       `Set aside up to ${t}. The timer is a helper, not a deadline.`,
       "Tap Start round. Sit beside your child and stay quiet. Do not correct as they write.",
       "When your child is done, or time is up, tap Target reached, then choose coloring or the spoken question.",
-      "Do the small job together, then tap Complete today.",
+      "Do the small job together. Keep sitting until the sit clock ends, then tap Complete today.",
     ];
   const unit = cfg.round_step_unit === "none" ? "" : ` ${cfg.round_step_unit}`;
   return [
@@ -43,8 +43,8 @@ function howItWorks(cfg: WeekConfig, step: number): string[] {
     `Round 1 is the baseline: your child copies as much as feels comfortable. Each round after that, ask for ${step}${unit} more than the round before. The screen shows today's target.`,
     "Tap Start round. Stay quiet and sit still. Do not correct while they write.",
     "When your child reaches the target, tap Target reached. Never ask for extra once the mark is reached.",
-    "After the last round, choose coloring or the spoken question, then do the small job together.",
-    "Tap Complete today. If today was too hard, tap Hard day instead. Both are fine.",
+    `After the last round, keep sitting calmly until the ${w} sit clock ends. Choose coloring or the spoken question, then do the small job together.`,
+    "When the sit clock ends, tap Complete today. If today was too hard, tap Hard day instead. Both are fine.",
   ];
 }
 
@@ -78,16 +78,20 @@ export default function Today({
   const [content, setContent] = useState<Content | null | undefined>(undefined);
   const [choice, setChoice] = useState<"art" | "q">("art");
   const [rounds, setRounds] = useState(0);
-  const [elapsed, setElapsed] = useState(0);
-  const [running, setRunning] = useState(false);
   const [roundDone, setRoundDone] = useState(false);
+  const [readingDone, setReadingDone] = useState(false);
+  const [roundBase, setRoundBase] = useState(0);
+  const [roundStart, setRoundStart] = useState<number | null>(null);
+  const [sitBase, setSitBase] = useState(0);
+  const [sitStart, setSitStart] = useState<number | null>(null);
+  const [sitDone, setSitDone] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [hard, setHard] = useState(false);
   const [finished, setFinished] = useState<{ w: number; s: number } | null>(null);
   const [tipOpen, setTipOpen] = useState(false);
   const [toneOn, setToneOn] = useState(true);
-  const tick = useRef<ReturnType<typeof setInterval> | null>(null);
   const started = useRef(Date.now());
 
   useEffect(() => {
@@ -121,22 +125,26 @@ export default function Today({
       .then(({ data }) => setContent((data as Content | null) ?? null));
   }, [learner.track, viewW, viewS]);
 
-  const stop = useCallback(() => {
-    if (tick.current) clearInterval(tick.current);
-    tick.current = null;
-    setRunning(false);
-  }, []);
-  useEffect(() => stop, [stop]);
-
   useEffect(() => {
-    stop();
-    setElapsed(0);
     setRounds(0);
     setRoundDone(false);
+    setReadingDone(false);
+    setRoundBase(0);
+    setRoundStart(null);
+    setSitBase(0);
+    setSitStart(null);
+    setSitDone(false);
     setMsg("");
     setChoice("art");
     setHard(false);
-  }, [viewW, viewS, learner.id, stop]);
+  }, [viewW, viewS, learner.id]);
+
+  // The clock uses real timestamps, so it stays correct if the phone screen sleeps.
+  useEffect(() => {
+    if (sitStart === null) return;
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [sitStart]);
 
   useEffect(() => {
     if (finished && (learner.current_week !== finished.w || learner.current_session !== finished.s)) return;
@@ -161,44 +169,71 @@ export default function Today({
   const total = cfg?.rounds_per_session ?? 1;
   const ceiling = cfg?.ceiling_seconds ?? 60;
   const reading = cfg?.week_mode === "reading_preview";
+  const sitWindow = learner.track === "younger" ? 1200 : 1800;
   const isCurrent = viewW === learner.current_week && viewS === learner.current_session;
   const boost = BOOSTERS_ON && !!cfg?.booster_session_numbers?.includes(viewS);
   const step = boost ? cfg?.booster_round_step_value ?? 0 : cfg?.round_step_value ?? 0;
   const daysDone = viewW === learner.current_week ? learner.current_session - 1 : viewW < learner.current_week ? 7 : 0;
   const locked = !!finished || hard || !isCurrent;
   const allDone = rounds >= total;
-  const remaining = ceiling - elapsed;
-  const last10 = running && remaining > 0 && remaining <= 10;
+  const running = roundStart !== null;
+  const sitting = sitStart !== null;
+  const sitMs = sitBase + (sitStart !== null ? now - sitStart : 0);
+  const sitSec = Math.min(sitWindow, Math.floor(sitMs / 1000));
+  const roundMs = roundBase + (roundStart !== null ? now - roundStart : 0);
+  const roundSec = Math.min(ceiling, Math.floor(roundMs / 1000));
+  const roundLeft = ceiling - roundSec;
+  const sitLeft = sitWindow - sitSec;
+  const last10 = reading ? sitting && sitLeft > 0 && sitLeft <= 10 : running && roundLeft > 0 && roundLeft <= 10;
+  const canComplete = sitDone && (reading || allDone);
+
+  function pauseAll() {
+    const t = Date.now();
+    if (sitStart !== null) { setSitBase((b) => b + (t - sitStart)); setSitStart(null); }
+    if (roundStart !== null) { setRoundBase((b) => b + (t - roundStart)); setRoundStart(null); }
+    setNow(t);
+  }
+
+  function startSit() {
+    if (sitDone || sitStart !== null) return;
+    const t = Date.now();
+    setNow(t);
+    setSitStart(t);
+    setMsg("");
+  }
+
+  function startRound() {
+    const t = Date.now();
+    setNow(t);
+    if (sitStart === null && !sitDone) setSitStart(t);
+    if (roundDone) { setRoundBase(0); setRoundDone(false); }
+    setRoundStart(t);
+    setMsg("");
+  }
 
   function completeRound(auto: boolean) {
-    stop();
+    const t = Date.now();
+    setRoundBase(auto ? ceiling * 1000 : roundBase + (roundStart !== null ? t - roundStart : 0));
+    setRoundStart(null);
     setRounds((r) => Math.min(total, r + 1));
     setRoundDone(true);
     chime();
     setMsg(auto ? "Time is up. The timer is only a helper." : "You completed that round.");
   }
 
-  function startPause() {
-    if (running) return stop();
-    if (roundDone) { setElapsed(0); setRoundDone(false); }
-    setMsg("");
-    setRunning(true);
-    tick.current = setInterval(() => {
-      setElapsed((e) => {
-        if (e + 1 >= ceiling) {
-          if (tick.current) clearInterval(tick.current);
-          tick.current = null;
-          setRunning(false);
-          setRounds((r) => Math.min(total, r + 1));
-          setRoundDone(true);
-          chime();
-          setMsg("Time is up. The timer is only a helper.");
-          return ceiling;
-        }
-        return e + 1;
-      });
-    }, 1000);
+  function finishSit() {
+    setSitBase(sitWindow * 1000);
+    setSitStart(null);
+    if (roundStart !== null) { setRoundBase((b) => b + (Date.now() - roundStart)); setRoundStart(null); }
+    setSitDone(true);
+    chime();
+    setMsg("The sit is complete. Well done.");
   }
+
+  useEffect(() => {
+    if (sitStart !== null && !sitDone && sitMs >= sitWindow * 1000) finishSit();
+    else if (!reading && roundStart !== null && roundMs >= ceiling * 1000) completeRound(true);
+  }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function finishDay() {
     setBusy(true);
@@ -219,7 +254,7 @@ export default function Today({
 
   async function hardDay() {
     setBusy(true);
-    stop();
+    pauseAll();
     const { error } = await supabase.rpc("log_hard_day", { p_learner_id: learner.id });
     if (error) setMsg("Could not save: " + error.message);
     else { setHard(true); setMsg(""); }
@@ -228,14 +263,30 @@ export default function Today({
 
   const c = content;
   const closed = hard || !!finished;
-  const timerColor = roundDone ? "var(--teal)" : last10 ? "var(--amber)" : "var(--c)";
-  const ringCls = closed ? "ringcard teal" : last10 ? "ringcard amber" : roundDone ? "ringcard teal" : "ringcard";
+  const timerDone = reading ? sitDone : roundDone;
+  const timerColor = timerDone ? "var(--teal)" : last10 ? "var(--amber)" : "var(--c)";
+  const ringCls = closed ? "ringcard teal" : last10 ? "ringcard amber" : timerDone ? "ringcard teal" : "ringcard";
 
   let target: string;
-  if (allDone) target = "All rounds done for today.";
-  else if (reading) target = `Reading round ${rounds + 1} of ${total}: read together, nobody writes.`;
+  if (reading) target = readingDone ? "Reading finished. Keep sitting calmly: coloring or the spoken question, then the small job." : "Read together. Nobody writes today.";
+  else if (allDone) target = sitDone ? "All rounds and the sit are done." : "All rounds done. Keep sitting calmly until the sit clock ends.";
   else if (viewW === 13) target = "One long, calm round. Or two shorter rounds. You choose.";
   else target = rounds === 0 ? "Round 1: your child's own baseline." : `Round ${rounds + 1}: ${step} ${cfg?.round_step_unit ?? "letters"} more than the last round.`;
+
+  let mainLabel = "Start";
+  let mainAction: () => void = startSit;
+  let mainOff = locked || sitDone;
+  if (reading) {
+    if (sitting) { mainLabel = "Pause"; mainAction = pauseAll; }
+    else if (sitMs > 0) { mainLabel = "Resume"; mainAction = startSit; }
+  } else if (!allDone) {
+    mainAction = running ? pauseAll : startRound;
+    mainLabel = running ? "Pause" : roundSec > 0 && !roundDone ? "Resume" : "Start round";
+  } else {
+    mainAction = sitting ? pauseAll : startSit;
+    mainLabel = sitting ? "Pause sit" : sitMs > 0 ? "Resume sit" : "Start sit";
+  }
+  const hint = !isCurrent ? "" : canComplete ? "" : reading ? "Complete today opens when the sit clock ends." : allDone ? "Complete today opens when the sit clock ends." : "Complete today opens after the last round and the sit clock.";
 
   const tipText = c?.say_aloud ?? "Stay calm and quiet beside your child.";
 
@@ -283,7 +334,7 @@ export default function Today({
 
               <div className={ringCls}>
                 <div className="rwrap">
-                  <Rings week={daysDone / 7} rounds={rounds / total} timer={roundDone || closed ? 1 : elapsed / ceiling} timerColor={timerColor} closed={closed} />
+                  <Rings week={daysDone / 7} rounds={reading ? (readingDone ? 1 : 0) : rounds / total} timer={closed || timerDone ? 1 : reading ? sitSec / sitWindow : roundSec / ceiling} timerColor={timerColor} closed={closed} />
                   <div className="center">
                     {closed ? (
                       <>
@@ -292,21 +343,35 @@ export default function Today({
                         <span className="chip teal">{finished ? "Small win" : `Session ${viewS} of 7 held steady`}</span>
                       </>
                     ) : (
-                      <>
-                        <div className="k">Round {Math.min(rounds + (roundDone || allDone ? 0 : 1), total)} of {total}</div>
-                        <div className="big">{mmss(elapsed)}</div>
-                        <div className="of">of {mmss(ceiling)}</div>
-                        <span className={`chip${last10 ? " amber" : roundDone ? " teal" : ""}`}>{roundDone ? "Round done" : reading ? "reading" : rounds === 0 ? "baseline" : `+${step} ${cfg?.round_step_unit ?? ""}`}</span>
-                      </>
+                      reading ? (
+                        <>
+                          <div className="k">Sit time</div>
+                          <div className="big">{mmss(sitSec)}</div>
+                          <div className="of">of {mmss(sitWindow)}</div>
+                          <span className={`chip${last10 ? " amber" : sitDone ? " teal" : ""}`}>{sitDone ? "Sit complete" : readingDone ? "reading done" : "reading"}</span>
+                        </>
+                      ) : (
+                        <>
+                          <div className="k">Round {Math.min(rounds + (roundDone || allDone ? 0 : 1), total)} of {total}</div>
+                          <div className="big">{mmss(roundSec)}</div>
+                          <div className="of">of {mmss(ceiling)}</div>
+                          <span className={`chip${last10 ? " amber" : roundDone ? " teal" : ""}`}>{roundDone ? "Round done" : rounds === 0 ? "baseline" : `+${step} ${cfg?.round_step_unit ?? ""}`}</span>
+                        </>
+                      )
                     )}
                   </div>
                 </div>
                 {last10 && <div className="final">Final stretch. {reading ? "Finish the line you are on." : "Finish this word!"}</div>}
                 {!closed && <div className="target">{target}</div>}
+                {!reading && !closed && <div className="note" style={{ textAlign: "center", marginTop: 8 }}>Sitting {mmss(sitSec)} of {mmss(sitWindow)}</div>}
                 <div className="legend">
                   <span><i className="dot" style={{ background: "var(--a)" }} />Week ({daysDone}/7)</span>
-                  <span><i className="dot" style={{ background: "var(--b)" }} />Rounds ({rounds}/{total})</span>
-                  <span><i className="dot" style={{ background: "var(--c)" }} />Round Timer</span>
+                  {reading ? (
+                    <span><i className="dot" style={{ background: "var(--b)" }} />Reading ({readingDone ? 1 : 0}/1)</span>
+                  ) : (
+                    <span><i className="dot" style={{ background: "var(--b)" }} />Rounds ({rounds}/{total})</span>
+                  )}
+                  <span><i className="dot" style={{ background: "var(--c)" }} />{reading ? "Sit Clock" : "Round Timer"}</span>
                 </div>
               </div>
 
@@ -326,13 +391,17 @@ export default function Today({
 
               {!closed && (
                 <div className="btns">
-                  <button className="pri full" onClick={startPause} disabled={locked || allDone}>{running ? "Pause" : elapsed > 0 && !roundDone ? "Resume" : "Start round"}</button>
-                  <button className="pri full" style={{ background: "#6ee7b7", borderColor: "#6ee7b7" }} onClick={() => completeRound(false)} disabled={locked || allDone || (!running && elapsed === 0)}>✓ Target reached (finish round early)</button>
+                  <button className="pri full" onClick={mainAction} disabled={mainOff || (!reading && allDone && sitDone)}>{mainLabel}</button>
+                  {reading ? (
+                    <button className="pri full" style={{ background: "#6ee7b7", borderColor: "#6ee7b7" }} onClick={() => { setReadingDone(true); setMsg("Reading finished. Keep sitting calmly until the clock ends."); }} disabled={locked || readingDone || sitMs === 0}>✓ We finished reading</button>
+                  ) : (
+                    <button className="pri full" style={{ background: "#6ee7b7", borderColor: "#6ee7b7" }} onClick={() => completeRound(false)} disabled={locked || allDone || (!running && roundSec === 0)}>✓ Target reached (finish round early)</button>
+                  )}
                   <div className="row2">
                     <button className="warn" onClick={hardDay} disabled={busy || locked}>Hard day / Freeze?</button>
-                    <button onClick={finishDay} disabled={busy || locked || rounds < total}>Complete today</button>
+                    <button onClick={finishDay} disabled={busy || locked || !canComplete}>Complete today</button>
                   </div>
-                  <div className="msg" aria-live="polite">{msg}{!msg && rounds < total && isCurrent ? "Complete today unlocks after the last round." : ""}</div>
+                  <div className="msg" aria-live="polite">{msg}{!msg ? hint : ""}</div>
                 </div>
               )}
             </div>
@@ -348,9 +417,10 @@ export default function Today({
               {c && (
                 <>
                   {cfg && (
-                    <div className="card">
+                    <div className="card parentbox">
+                      <div className="plabel">For you, the parent</div>
                       <h2>What to do today</h2>
-                      <ol className="how">{howItWorks(cfg, step).map((t, i) => <li key={i}>{t}</li>)}</ol>
+                      <ol className="how">{howItWorks(cfg, step, sitWindow).map((t, i) => <li key={i}>{t}</li>)}</ol>
                     </div>
                   )}
                   <div className="card story">
