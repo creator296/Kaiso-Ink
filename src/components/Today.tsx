@@ -74,6 +74,21 @@ function Highlighted({ text, baseWords, addLetters }: { text: string; baseWords:
   );
 }
 
+// About how many words were written: the baseline each round, plus the extra letters (about 5 letters to a word).
+function estWords(base: number, n: number, step: number, unit: string): number {
+  if (n <= 0 || base <= 0) return 0;
+  const extra = (step * n * (n - 1)) / 2;
+  return Math.round(base * n + (unit === "words" ? extra : extra / 5));
+}
+
+type DayRec = { b: number; n: number; w: number };
+function readDay(id: string, w: number, s: number): DayRec | null {
+  try {
+    const t = localStorage.getItem(`ki-day-${id}-${w}-${s}`);
+    return t ? (JSON.parse(t) as DayRec) : null;
+  } catch { return null; }
+}
+
 function howItWorks(cfg: WeekConfig, step: number, win: number): string[] {
   const n = cfg.rounds_per_session, t = dur(cfg.ceiling_seconds), w = dur(win);
   if (cfg.week_mode === "reading_preview")
@@ -90,7 +105,7 @@ function howItWorks(cfg: WeekConfig, step: number, win: number): string[] {
       "This is the harvest week. Your child copies the chapter in one long, calm round.",
       `Set aside up to ${t}. The timer is a helper, not a deadline.`,
       "Tap Start round. Sit beside your child and stay quiet. Do not correct as they write.",
-      "When your child is done, or time is up, tap Target reached, then choose coloring or the spoken question.",
+      "When your child is done, or time is up, tap Target reached.",
       "Do the small job together. Keep sitting until the sit clock ends, then tap Complete today.",
     ];
   return [
@@ -100,7 +115,7 @@ function howItWorks(cfg: WeekConfig, step: number, win: number): string[] {
     `After that, the chapter text lights up the baseline in green and the extra letters in gold. Each round adds ${step} more ${unitLabel(step, cfg.round_step_unit)} than the round before. You do not need to count.`,
     "Tap Start round. Stay quiet and sit still. Do not correct while they write.",
     "When your child reaches the gold mark, tap Target reached. Never ask for extra once the mark is reached.",
-    `After the last round, keep sitting calmly until the sit clock ends (${w}). Choose coloring or the spoken question, then do the small job together.`,
+    `After the last round, keep sitting calmly until the sit clock ends (${w}). Then do the small job together.`,
     "When the sit clock ends, tap Complete today. If today was too hard, tap Hard day instead. Both are fine.",
   ];
 }
@@ -154,6 +169,9 @@ export default function Today({
   const [baseWords, setBaseWords] = useState<number | null>(null); // words the child wrote in Round 1 (entered by the parent)
   const [baseDraft, setBaseDraft] = useState(5);
   const [tipOpen, setTipOpen] = useState(false);
+  const [parentOpen, setParentOpen] = useState(true);
+  const [recs, setRecs] = useState<(DayRec | null)[]>([null, null, null, null, null, null, null]);
+  const [chapterWords, setChapterWords] = useState(0);
   const [toneOn, setToneOn] = useState(true);
   const started = useRef(Date.now());
 
@@ -214,6 +232,35 @@ export default function Today({
       setBaseDraft(last >= 1 ? last + 1 : 5); // each day starts one word higher than yesterday
     } catch { setBaseDraft(5); }
   }, [viewW, viewS, learner.id]);
+
+  // The parent board starts open on Day 1 of each week; after that it remembers what the parent chose.
+  useEffect(() => {
+    if (viewS === 1) { setParentOpen(true); return; }
+    try { setParentOpen(localStorage.getItem("ki-parent-open") !== "0"); } catch { setParentOpen(true); }
+  }, [viewW, viewS]);
+
+  function toggleParent() {
+    setParentOpen((v) => {
+      try { localStorage.setItem("ki-parent-open", v ? "0" : "1"); } catch { /* optional */ }
+      return !v;
+    });
+  }
+
+  // Saved days for the progress panel (kept on this device for now).
+  useEffect(() => {
+    setRecs(Array.from({ length: 7 }, (_, i) => readDay(learner.id, viewW, i + 1)));
+    let sum = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(`ki-day-${learner.id}-`)) {
+          const r = JSON.parse(localStorage.getItem(k) ?? "null") as DayRec | null;
+          if (r) sum += r.w;
+        }
+      }
+    } catch { /* optional */ }
+    setChapterWords(sum);
+  }, [learner.id, viewW, finished, learner.current_session]);
 
   // The clock uses real timestamps, so it stays correct if the phone screen sleeps.
   useEffect(() => {
@@ -328,6 +375,9 @@ export default function Today({
     if (error) {
       setMsg(error.message.includes("already_logged") ? "Today is already saved. Come back tomorrow." : "Could not save: " + error.message);
     } else {
+      if (baseWords !== null && rounds >= 1) {
+        try { localStorage.setItem(`ki-day-${learner.id}-${learner.current_week}-${learner.current_session}`, JSON.stringify({ b: baseWords, n: rounds, w: estWords(baseWords, rounds, step, unitName) })); } catch { /* optional */ }
+      }
       setFinished({ w: learner.current_week, s: learner.current_session, medal: cfg?.medal_title ?? null });
       setAwardOpen(learner.current_session === 7);
       setMsg("");
@@ -427,7 +477,7 @@ export default function Today({
                     {closed ? (
                       <>
                         <div className="k" style={{ color: "var(--mist)" }}>{finished ? "DAY COMPLETE" : "CALM CLOSURE"}</div>
-                        <div className="big" style={{ fontSize: 26, fontFamily: "inherit" }}>{finished ? `${celebrationFor(finished.w, finished.s).icon} ${celebrationFor(finished.w, finished.s).word}` : "Ring Closed"}</div>
+                        <div className="big" style={{ fontSize: 20, lineHeight: 1.15, fontFamily: "inherit", maxWidth: 150, margin: "0 auto" }}>{finished ? `${celebrationFor(finished.w, finished.s).icon} ${celebrationFor(finished.w, finished.s).word}` : "Ring Closed"}</div>
                         <span className="chip teal">{finished ? "Small win" : `Session ${viewS} of 7 held steady`}</span>
                       </>
                     ) : (
@@ -466,7 +516,7 @@ export default function Today({
               {finished && (
                 <div className="cele">
                   <Fx fx={celebrationFor(finished.w, finished.s).fx} emojis={celebrationFor(finished.w, finished.s).emojis} />
-                  <div className="big-word"><span className="jiggle">{celebrationFor(finished.w, finished.s).icon}</span> {celebrationFor(finished.w, finished.s).word}</div>
+                  <div className="big-word"><span className={celebrationFor(finished.w, finished.s).move}>{celebrationFor(finished.w, finished.s).icon}</span> {celebrationFor(finished.w, finished.s).word}</div>
                   <b>Small win time.</b>
                   <p style={{ marginTop: 4 }}>Give a fist bump or a high five, and say one kind sentence about how your child stayed. Tomorrow&apos;s session is ready when you are.</p>
                   {tester && <button className="pri full" style={{ marginTop: 8 }} onClick={() => setFinished(null)}>Tester: open the next day</button>}
@@ -535,9 +585,16 @@ export default function Today({
                 <>
                   {cfg && (
                     <div className="card parentbox">
-                      <div className="plabel">For you, the parent</div>
-                      <h2>What to do today</h2>
-                      <ol className="how">{howItWorks(cfg, step, sitWindow).map((t, i) => <li key={i}>{t}</li>)}</ol>
+                      <button className="pbhead" onClick={toggleParent} aria-expanded={parentOpen}>
+                        <span className="plabel" style={{ marginBottom: 0 }}>For you, the parent</span>
+                        <span className="arr">{parentOpen ? "▴ Close" : "▾ Open the steps"}</span>
+                      </button>
+                      {parentOpen && (
+                        <>
+                          <h2 style={{ marginTop: 8 }}>What to do today</h2>
+                          <ol className="how">{howItWorks(cfg, step, sitWindow).map((t, i) => <li key={i}>{t}</li>)}</ol>
+                        </>
+                      )}
                     </div>
                   )}
                   <div className="card story">
@@ -553,6 +610,41 @@ export default function Today({
                     )}
                     {c.epigraph_text && <p className="note"><i>{c.epigraph_text}</i>{c.epigraph_source ? ` — ${c.epigraph_source}` : ""}</p>}
                   </div>
+                  {!reading && viewW !== 13 ? (
+                    <div className="card progress">
+                      <h2>Your child&apos;s words this week</h2>
+                      {(() => {
+                        const live = isCurrent && !finished && baseWords !== null ? estWords(baseWords, rounds, step, unitName) : 0;
+                        const vals = recs.map((r, i) => (r ? r.w : i + 1 === viewS && live > 0 ? live : 0));
+                        const top = Math.max(1, ...vals);
+                        const done = recs.filter(Boolean) as DayRec[];
+                        const weekTotal = done.reduce((a, r) => a + r.w, 0);
+                        const first = done.length ? done[0].w : 0;
+                        const last = done.length ? done[done.length - 1].w : 0;
+                        return (
+                          <>
+                            <div className="stairs" role="img" aria-label="Words written each day this week">
+                              {vals.map((v, i) => (
+                                <div key={i}>
+                                  <b>{v > 0 ? v : ""}</b>
+                                  <i className={recs[i] ? "" : v > 0 ? "now" : "todo"} style={{ height: v > 0 ? `${Math.max(8, Math.round((v / top) * 78))}%` : undefined }} />
+                                  <span>Day {i + 1}</span>
+                                </div>
+                              ))}
+                            </div>
+                            <div className="stat">
+                              <div><b>{weekTotal + (live > 0 ? live : 0)}</b>words this week</div>
+                              {done.length >= 2 && last > first && <div><b>+{last - first}</b>more than Day 1</div>}
+                              {chapterWords > 0 && <div><b>{chapterWords + (live > 0 ? live : 0)}</b>words so far in the chapter</div>}
+                            </div>
+                            <p className="note" style={{ margin: "8px 0 0" }}>
+                              These are close estimates, counted from the baseline and the extra letters. Every bar is a day your child stayed and finished.
+                            </p>
+                          </>
+                        );
+                      })()}
+                    </div>
+                  ) : (
                   <div className="card">
                     <h2>Your choice today</h2>
                     <div className="tabs">
@@ -576,6 +668,7 @@ export default function Today({
                       </>
                     )}
                   </div>
+                  )}
                   <div className="card">
                     <h2>Small job together</h2>
                     <p style={{ margin: "0 0 4px" }}>{c.contribution_task}</p>

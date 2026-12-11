@@ -1,5 +1,7 @@
 "use client";
 
+import { finaleFor, type FxKind } from "@/lib/celebrate";
+
 const COLORS = ["#fbbf24", "#34d399", "#38bdf8", "#f472b6", "#a78bfa", "#fb923c"];
 
 // Fixed (not random) positions so the pieces look the same on every render.
@@ -54,8 +56,12 @@ export function EmojiRain({ emojis, count = 34 }: { emojis: string[]; count?: nu
   );
 }
 
-export function Fx({ fx, emojis }: { fx: "confetti" | "rain"; emojis: string[] }) {
-  return fx === "rain" && emojis.length > 0 ? <EmojiRain emojis={emojis} /> : <Confetti />;
+export function Fx({ fx, emojis }: { fx: FxKind; emojis: string[] }) {
+  const has = emojis.length > 0;
+  if (fx === "balloons") return <><Confetti count={30} /><Balloons /></>;
+  if (fx === "mix" && has) return <><Confetti count={30} /><EmojiRain emojis={emojis} count={24} /></>;
+  if (fx === "rain" && has) return <EmojiRain emojis={emojis} />;
+  return <Confetti />;
 }
 
 export function Balloons() {
@@ -72,14 +78,19 @@ export function Balloons() {
 export function AwardPopup({
   week, medal, last, onClose,
 }: { week: number; medal: string | null; last: boolean; onClose: () => void }) {
+  const f = finaleFor(week);
   return (
     <div className="awardback" role="dialog" aria-modal="true" aria-label="Week complete">
-      <Confetti count={60} />
-      <Balloons />
+      <Fx fx={f.fx} emojis={f.emojis} />
+      {last && <Balloons />}
       <div className="awardcard">
-        <div className="medal" aria-hidden="true">🏅</div>
+        <div className="glow" aria-hidden="true" />
+        <span className="spark s1" aria-hidden="true">✨</span>
+        <span className="spark s2" aria-hidden="true">✨</span>
+        <span className="spark s3" aria-hidden="true">⭐</span>
+        <div className="medal" aria-hidden="true">{f.badge}</div>
         <div className="k">{last ? "CHAPTER 1 COMPLETE" : `WEEK ${week} COMPLETE`}</div>
-        <h2>{last ? "Congratulations, you did it!" : (medal ?? `Week ${week} medal`)}</h2>
+        <h2>{last ? "Congratulations, you did it!" : (medal ?? `Week ${week} badge`)}</h2>
         <p>{last ? "You finished Chapter 1. All 13 weeks. Be very proud." : `You finished Week ${week} of 13. Seven days, one at a time.`}</p>
         {last && medal && <p className="note">{medal}</p>}
         <button className="pri full" onClick={onClose}>Continue</button>

@@ -107,7 +107,31 @@ label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 @keyframes rainfall{0%{transform:translateY(0) rotate(-12deg)}25%{transform:translateY(28vh) rotate(12deg)}50%{transform:translateY(56vh) rotate(-12deg)}75%{transform:translateY(84vh) rotate(12deg)}100%{transform:translateY(112vh) rotate(0)}}
 .jiggle{display:inline-block;animation:jig .6s ease-in-out 4}
 @keyframes jig{0%,100%{transform:rotate(-10deg) scale(1)}50%{transform:rotate(10deg) scale(1.25)}}
+.dance{display:inline-block;animation:dnc .7s ease-in-out 6}
+@keyframes dnc{0%,100%{transform:translateY(0) rotate(-12deg)}25%{transform:translateY(-14px) rotate(0) scale(1.15)}50%{transform:translateY(0) rotate(12deg)}75%{transform:translateY(-14px) rotate(0) scale(1.15)}}
+.pop{display:inline-block;animation:pp .5s cubic-bezier(.3,1.6,.5,1) 1, bob 1.2s ease-in-out .5s 3}
+@keyframes pp{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes bob{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+.awardcard{overflow:hidden}
+.awardcard .glow{position:absolute;left:50%;top:44px;width:190px;height:190px;margin-left:-95px;border-radius:50%;background:radial-gradient(circle,#fde68aee 0%,#fbbf2455 40%,transparent 70%);animation:gl 1.6s ease-in-out infinite}
+@keyframes gl{0%,100%{transform:scale(.8);opacity:.7}50%{transform:scale(1.15);opacity:1}}
+.awardcard .medal{position:relative;animation:pp .6s cubic-bezier(.3,1.6,.5,1) 1}
+.awardcard .spark{position:absolute;font-size:22px;animation:tw 1.2s ease-in-out infinite}
+.awardcard .s1{left:22%;top:34px}.awardcard .s2{right:20%;top:60px;animation-delay:.4s}.awardcard .s3{left:30%;top:116px;animation-delay:.8s}
+@keyframes tw{0%,100%{transform:scale(.4) rotate(0);opacity:.2}50%{transform:scale(1.2) rotate(20deg);opacity:1}}
+.pbhead{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;background:none;border:0;padding:0;color:inherit;cursor:pointer;text-align:left}
+.pbhead .arr{font-size:18px;color:var(--orange)}
+.progress .stairs{display:flex;align-items:flex-end;gap:6px;height:120px;margin:10px 0 4px}
+.progress .stairs div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;height:100%}
+.progress .stairs i{display:block;width:100%;border-radius:6px 6px 2px 2px;background:#34d399;min-height:4px}
+.progress .stairs i.todo{background:#ffffff1f}
+.progress .stairs i.now{background:#fbbf24}
+.progress .stairs span{font-size:12px;color:var(--mute)}
+.progress .stairs b{font-size:13px}
+.progress .stat{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.progress .stat div{flex:1;min-width:120px;background:#ffffff0d;border-radius:12px;padding:8px 10px}
+.progress .stat b{display:block;font-size:22px}
 @media (prefers-reduced-motion: reduce){
   .confetti i,.balloons span,.rain span{animation:none;opacity:0}
-  .jiggle{animation:none}
+  .jiggle,.dance,.pop,.awardcard .glow,.awardcard .spark,.awardcard .medal{animation:none}
 }
