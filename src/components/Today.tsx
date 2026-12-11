@@ -498,6 +498,11 @@ export default function Today({
                       <button onClick={() => { setBaseDraft(baseWords); setBaseWords(null); }}>Change</button>
                     </div>
                   )}
+                  {baseWords !== null && showHl && (
+                    <div className="hlkey">
+                      <span className="hb">Purple</span> = the baseline words &nbsp;·&nbsp; <span className="ha">Gold</span> = today&apos;s extra letters
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -541,7 +546,6 @@ export default function Today({
                     {c.theme && <p className="theme">{c.theme}</p>}
                     {showHl && baseWords !== null ? (
                       <>
-                        <p className="hlkey"><span className="hb">Green</span> is the baseline. <span className="ha">Gold</span> is today&apos;s extra letters.</p>
                         <Highlighted text={c.story_text} baseWords={Math.min(baseWords, storyCount)} addLetters={addNow} />
                       </>
                     ) : (
