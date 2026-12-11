@@ -170,6 +170,7 @@ export default function Today({
   const [baseDraft, setBaseDraft] = useState(5);
   const [tipOpen, setTipOpen] = useState(false);
   const [parentOpen, setParentOpen] = useState(true);
+  const [fxKey, setFxKey] = useState(0);
   const [recs, setRecs] = useState<(DayRec | null)[]>([null, null, null, null, null, null, null]);
   const [chapterWords, setChapterWords] = useState(0);
   const [toneOn, setToneOn] = useState(true);
@@ -515,10 +516,12 @@ export default function Today({
 
               {finished && (
                 <div className="cele">
-                  <Fx fx={celebrationFor(finished.w, finished.s).fx} emojis={celebrationFor(finished.w, finished.s).emojis} />
+                  <Fx key={fxKey} fx={celebrationFor(finished.w, finished.s).fx} emojis={celebrationFor(finished.w, finished.s).emojis} />
                   <div className="big-word"><span className={celebrationFor(finished.w, finished.s).move}>{celebrationFor(finished.w, finished.s).icon}</span> {celebrationFor(finished.w, finished.s).word}</div>
                   <b>Small win time.</b>
                   <p style={{ marginTop: 4 }}>Give a fist bump or a high five, and say one kind sentence about how your child stayed. Tomorrow&apos;s session is ready when you are.</p>
+                  <p className="note" style={{ marginTop: 8 }}>Do not see the confetti or the falling emoji? Turn off Reduce Motion (iPhone: Settings, Accessibility, Motion) and Low Power Mode (Settings, Battery). Android: Settings, Accessibility, Remove animations. Then reload this page.</p>
+                  {tester && <button style={{ marginTop: 8, width: "100%" }} onClick={() => setFxKey((k) => k + 1)}>Tester: play the celebration again</button>}
                   {tester && <button className="pri full" style={{ marginTop: 8 }} onClick={() => setFinished(null)}>Tester: open the next day</button>}
                 </div>
               )}
