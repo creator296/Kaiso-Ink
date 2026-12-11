@@ -634,6 +634,11 @@ export default function Today({
                             </div>
                             <div className="stat">
                               <div><b>{weekTotal + (live > 0 ? live : 0)}</b>words this week</div>
+                              {(() => {
+                                const today = vals[viewS - 1];
+                                const yest = viewS > 1 ? vals[viewS - 2] : 0;
+                                return today > 0 && yest > 0 && today > yest ? <div><b>+{today - yest}</b>more than yesterday</div> : null;
+                              })()}
                               {done.length >= 2 && last > first && <div><b>+{last - first}</b>more than Day 1</div>}
                               {chapterWords > 0 && <div><b>{chapterWords + (live > 0 ? live : 0)}</b>words so far in the chapter</div>}
                             </div>
