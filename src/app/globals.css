@@ -80,3 +80,28 @@ label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 .parentbox h2{color:var(--orange)}
 .plabel{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1a1722;background:var(--orange);border-radius:999px;padding:3px 10px;margin-bottom:8px}
 .art{display:block;width:100%;max-width:520px;height:auto;margin:6px auto;border-radius:12px;background:#fff}
+
+/* Celebration: confetti, balloons, award pop-up, baseline highlight */
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:60}
+.confetti i{position:absolute;top:-24px;border-radius:2px;opacity:.95;animation:confall linear forwards}
+@keyframes confall{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(110vh) rotate(540deg)}}
+.balloons{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:61}
+.balloons span{position:absolute;bottom:-60px;font-size:44px;animation:balrise 5s ease-in forwards}
+@keyframes balrise{0%{transform:translateY(0)}100%{transform:translateY(-115vh)}}
+.awardback{position:fixed;inset:0;z-index:62;background:#0b1120d9;display:flex;align-items:center;justify-content:center;padding:18px}
+.awardcard{position:relative;max-width:380px;width:100%;text-align:center;background:linear-gradient(160deg,#1e2a4a,#142038);border:2px solid #f7b749;border-radius:22px;padding:24px 20px}
+.awardcard .medal{font-size:64px;line-height:1}
+.awardcard .k{margin-top:6px;letter-spacing:.14em;font-size:12px;color:#f7b749;font-weight:700}
+.awardcard h2{margin:8px 0;font-size:26px}
+.awardcard p{margin:0 0 14px}
+.cele .big-word{font-size:30px;font-weight:800;margin:2px 0}
+.hb{background:#34d39933;border-radius:4px}
+.ha{background:#fbbf24;color:#0b1120;border-radius:3px;font-weight:700}
+.hlkey{font-size:13px;margin:0 0 10px;color:var(--mute)}
+.basebox{margin-top:10px;padding:12px;border:1px solid #34d39966;border-radius:14px;background:#34d39912}
+.basebox .stepper{display:flex;align-items:center;justify-content:center;gap:14px;margin:8px 0}
+.basebox .stepper button{width:48px;height:48px;font-size:26px}
+.basebox .stepper b{font-size:30px;min-width:56px;text-align:center}
+@media (prefers-reduced-motion: reduce){
+  .confetti i,.balloons span{animation:none;opacity:0}
+}

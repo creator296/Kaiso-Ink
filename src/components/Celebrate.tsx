@@ -1,0 +1,65 @@
+"use client";
+
+const COLORS = ["#fbbf24", "#34d399", "#38bdf8", "#f472b6", "#a78bfa", "#fb923c"];
+
+// Fixed (not random) positions so the pieces look the same on every render.
+function bit(i: number) {
+  const left = (i * 37 + 11) % 100;
+  const delay = ((i * 53) % 100) / 100 * 1.2;
+  const dur = 2.4 + ((i * 29) % 100) / 100 * 1.8;
+  const size = 7 + (i % 4) * 2;
+  return { left, delay, dur, size, color: COLORS[i % COLORS.length] };
+}
+
+export function Confetti({ count = 46 }: { count?: number }) {
+  return (
+    <div className="confetti" aria-hidden="true">
+      {Array.from({ length: count }, (_, i) => {
+        const b = bit(i);
+        return (
+          <i
+            key={i}
+            style={{
+              left: `${b.left}%`,
+              width: b.size,
+              height: b.size * 1.6,
+              background: b.color,
+              animationDelay: `${b.delay}s`,
+              animationDuration: `${b.dur}s`,
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+export function Balloons() {
+  const icons = ["🎈", "🎈", "🎈", "🎈", "🎈", "🎈"];
+  return (
+    <div className="balloons" aria-hidden="true">
+      {icons.map((x, i) => (
+        <span key={i} style={{ left: `${8 + i * 16}%`, animationDelay: `${i * 0.35}s` }}>{x}</span>
+      ))}
+    </div>
+  );
+}
+
+export function AwardPopup({
+  week, medal, last, onClose,
+}: { week: number; medal: string | null; last: boolean; onClose: () => void }) {
+  return (
+    <div className="awardback" role="dialog" aria-modal="true" aria-label="Week complete">
+      <Confetti count={60} />
+      <Balloons />
+      <div className="awardcard">
+        <div className="medal" aria-hidden="true">🏅</div>
+        <div className="k">{last ? "CHAPTER 1 COMPLETE" : `WEEK ${week} COMPLETE`}</div>
+        <h2>{last ? "Congratulations, you did it!" : (medal ?? `Week ${week} medal`)}</h2>
+        <p>{last ? "You finished Chapter 1. All 13 weeks. Be very proud." : `You finished Week ${week} of 13. Seven days, one at a time.`}</p>
+        {last && medal && <p className="note">{medal}</p>}
+        <button className="pri full" onClick={onClose}>Continue</button>
+      </div>
+    </div>
+  );
+}

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { supabase, type Content, type Learner, type WeekConfig } from "@/lib/supabase";
 import Rings from "./Rings";
 import { AwardIcon, BookletIcon, ClockIcon, NameBadge, PrinterIcon } from "./Icons";
+import { AwardPopup, Confetti } from "./Celebrate";
+import { celebrationFor } from "@/lib/celebrate";
 
 // Focus Boosters are switched off for this first test. Set to true to bring them back.
 const BOOSTERS_ON = false;
@@ -16,6 +18,60 @@ function dur(sec: number) {
   if (sec < 60) return `${sec} seconds`;
   const m = Math.floor(sec / 60), r = sec % 60;
   return r ? `${m} minutes ${r} seconds` : `${m} minute${m > 1 ? "s" : ""}`;
+}
+
+// "1 letter", "2 letters"
+function unitLabel(n: number, unit: string) {
+  const u = unit === "none" || !unit ? "letters" : unit;
+  return n === 1 && u.endsWith("s") ? u.slice(0, -1) : u;
+}
+
+function plainWords(text: string): string[] {
+  return text.replace(/\*/g, "").split(/\s+/).filter(Boolean);
+}
+
+type Seg = { w: string; kind: "base" | "gold" | "plain"; cut: number };
+
+// Works out, word by word, what is green (baseline), gold (extra letters) or plain.
+function markWords(text: string, baseWords: number, addLetters: number): Seg[][] {
+  const out: Seg[][] = [];
+  let wi = 0;
+  let left = addLetters;
+  for (const para of text.split("\n\n")) {
+    const row: Seg[] = [];
+    for (const w of plainWords(para)) {
+      if (wi < baseWords) row.push({ w, kind: "base", cut: w.length });
+      else if (left > 0) {
+        let seen = 0, cut = w.length;
+        for (let c = 0; c < w.length; c++) {
+          if (/[A-Za-z]/.test(w[c])) { seen++; if (seen === left) { cut = c + 1; break; } }
+        }
+        left -= Math.min(left, (w.match(/[A-Za-z]/g) ?? []).length);
+        row.push({ w, kind: "gold", cut });
+      } else row.push({ w, kind: "plain", cut: w.length });
+      wi++;
+    }
+    out.push(row);
+  }
+  return out;
+}
+
+// Shows the chapter text with the baseline words (green) and today's extra letters (gold) lit up.
+function Highlighted({ text, baseWords, addLetters }: { text: string; baseWords: number; addLetters: number }) {
+  return (
+    <>
+      {markWords(text, baseWords, addLetters).map((row, pi) => (
+        <p key={pi}>
+          {row.map((g, k) => (
+            <span key={k}>
+              {k > 0 ? " " : ""}
+              {g.kind === "base" ? <span className="hb">{g.w}</span> : g.kind === "gold" ? <><span className="ha">{g.w.slice(0, g.cut)}</span>{g.w.slice(g.cut)}</> : g.w}
+            </span>
+          ))}
+        </p>
+      ))}
+    </>
+  );
 }
 
 function howItWorks(cfg: WeekConfig, step: number, win: number): string[] {
@@ -37,13 +93,13 @@ function howItWorks(cfg: WeekConfig, step: number, win: number): string[] {
       "When your child is done, or time is up, tap Target reached, then choose coloring or the spoken question.",
       "Do the small job together. Keep sitting until the sit clock ends, then tap Complete today.",
     ];
-  const unit = cfg.round_step_unit === "none" ? "" : ` ${cfg.round_step_unit}`;
   return [
     "Sit beside your child with the printed worksheet, a pencil and the story on screen.",
     `Today is ${n} rounds. Each round has a ${t} timer. The timer is only a helper.`,
-    `Round 1 is the baseline: your child copies as much as feels comfortable. Each round after that, ask for ${step}${unit} more than the round before. The screen shows today's target.`,
+    `Round 1 is the baseline: your child copies as much as feels comfortable. When the round ends, count the words and enter that number on the screen.`,
+    `After that, the chapter text lights up the baseline in green and the extra letters in gold. Each round adds ${step} more ${unitLabel(step, cfg.round_step_unit)} than the round before. You do not need to count.`,
     "Tap Start round. Stay quiet and sit still. Do not correct while they write.",
-    "When your child reaches the target, tap Target reached. Never ask for extra once the mark is reached.",
+    "When your child reaches the gold mark, tap Target reached. Never ask for extra once the mark is reached.",
     `After the last round, keep sitting calmly until the ${w} sit clock ends. Choose coloring or the spoken question, then do the small job together.`,
     "When the sit clock ends, tap Complete today. If today was too hard, tap Hard day instead. Both are fine.",
   ];
@@ -93,7 +149,10 @@ export default function Today({
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [hard, setHard] = useState(false);
-  const [finished, setFinished] = useState<{ w: number; s: number } | null>(null);
+  const [finished, setFinished] = useState<{ w: number; s: number; medal: string | null } | null>(null);
+  const [awardOpen, setAwardOpen] = useState(false);
+  const [baseWords, setBaseWords] = useState<number | null>(null); // words the child wrote in Round 1 (entered by the parent)
+  const [baseDraft, setBaseDraft] = useState(5);
   const [tipOpen, setTipOpen] = useState(false);
   const [toneOn, setToneOn] = useState(true);
   const started = useRef(Date.now());
@@ -149,6 +208,11 @@ export default function Today({
     setMsg("");
     setChoice("art");
     setHard(false);
+    setBaseWords(null);
+    try {
+      const last = Number(localStorage.getItem(`ki-base-${learner.id}-${viewW}`));
+      setBaseDraft(last >= 1 ? last + 1 : 5); // each day starts one word higher than yesterday
+    } catch { setBaseDraft(5); }
   }, [viewW, viewS, learner.id]);
 
   // The clock uses real timestamps, so it stays correct if the phone screen sleeps.
@@ -198,6 +262,13 @@ export default function Today({
   const sitLeft = sitWindow - sitSec;
   const last10 = reading ? sitting && sitLeft > 0 && sitLeft <= 10 : running && roundLeft > 0 && roundLeft <= 10;
   const canComplete = sitDone && (reading || allDone);
+  const useBase = !reading && viewW !== 13 && !!cfg && cfg.round_step_unit !== "none" && step > 0;
+  const needBase = useBase && rounds >= 1 && baseWords === null && !allDone;
+  const storyCount = content ? plainWords(content.story_text).length : 0;
+  const unitName = cfg?.round_step_unit ?? "letters";
+  const roundNo = Math.min(rounds + (roundDone || allDone ? 0 : 1), total);
+  const addNow = rounds * step; // extra letters for the round that is next or running
+  const showHl = useBase && baseWords !== null && !allDone && rounds >= 1;
 
   function pauseAll() {
     const t = Date.now();
@@ -257,7 +328,8 @@ export default function Today({
     if (error) {
       setMsg(error.message.includes("already_logged") ? "Today is already saved. Come back tomorrow." : "Could not save: " + error.message);
     } else {
-      setFinished({ w: learner.current_week, s: learner.current_session });
+      setFinished({ w: learner.current_week, s: learner.current_session, medal: cfg?.medal_title ?? null });
+      setAwardOpen(learner.current_session === 7);
       setMsg("");
       await onChange();
     }
@@ -283,11 +355,15 @@ export default function Today({
   if (reading) target = readingDone ? "Reading finished. Keep sitting calmly: coloring or the spoken question, then the small job." : "Read together. Nobody writes today.";
   else if (allDone) target = sitDone ? "All rounds and the sit are done." : "All rounds done. Keep sitting calmly until the sit clock ends.";
   else if (viewW === 13) target = "One long, calm round. Or two shorter rounds. You choose.";
-  else target = rounds === 0 ? "Round 1: your child's own baseline." : `Round ${rounds + 1}: ${step} ${cfg?.round_step_unit ?? "letters"} more than the last round.`;
+  else if (!useBase) target = rounds === 0 ? "Round 1: your child's own baseline." : `Round ${rounds + 1}: a little more than the last round.`;
+  else if (rounds === 0) target = "Round 1: your child's own baseline. When it ends, enter how many words they wrote.";
+  else if (needBase) target = "Enter the baseline first: how many words did your child write in Round 1?";
+  else if (baseWords !== null && baseWords + (addNow > 0 ? 1 : 0) > storyCount) target = `Round ${rounds + 1}: you reached the end of the text. Keep going and beat the clock.`;
+  else target = `Round ${rounds + 1}: ${baseWords} ${baseWords === 1 ? "word" : "words"} + ${addNow} ${unitLabel(addNow, unitName)}. The gold marks the target on the chapter.`;
 
   let mainLabel = "Start";
   let mainAction: () => void = startSit;
-  let mainOff = locked || sitDone;
+  let mainOff = locked || sitDone || needBase;
   if (reading) {
     if (sitting) { mainLabel = "Pause"; mainAction = pauseAll; }
     else if (sitMs > 0) { mainLabel = "Resume"; mainAction = startSit; }
@@ -351,7 +427,7 @@ export default function Today({
                     {closed ? (
                       <>
                         <div className="k" style={{ color: "var(--mist)" }}>{finished ? "DAY COMPLETE" : "CALM CLOSURE"}</div>
-                        <div className="big" style={{ fontSize: 26, fontFamily: "inherit" }}>{finished ? "Well done" : "Ring Closed"}</div>
+                        <div className="big" style={{ fontSize: 26, fontFamily: "inherit" }}>{finished ? `${celebrationFor(finished.w, finished.s).icon} ${celebrationFor(finished.w, finished.s).word}` : "Ring Closed"}</div>
                         <span className="chip teal">{finished ? "Small win" : `Session ${viewS} of 7 held steady`}</span>
                       </>
                     ) : (
@@ -367,7 +443,7 @@ export default function Today({
                           <div className="k">Round {Math.min(rounds + (roundDone || allDone ? 0 : 1), total)} of {total}</div>
                           <div className="big">{mmss(roundSec)}</div>
                           <div className="of">of {mmss(ceiling)}</div>
-                          <span className={`chip${last10 ? " amber" : roundDone ? " teal" : ""}`}>{roundDone ? "Round done" : rounds === 0 ? "baseline" : `+${step} ${cfg?.round_step_unit ?? ""}`}</span>
+                          <span className={`chip${last10 ? " amber" : roundDone ? " teal" : ""}`}>{roundDone ? "Round done" : roundNo <= 1 ? "baseline" : `+${(roundNo - 1) * step} ${unitLabel((roundNo - 1) * step, unitName)}`}</span>
                         </>
                       )
                     )}
@@ -389,8 +465,11 @@ export default function Today({
 
               {finished && (
                 <div className="cele">
+                  <Confetti />
+                  <div className="big-word">{celebrationFor(finished.w, finished.s).icon} {celebrationFor(finished.w, finished.s).word}</div>
                   <b>Small win time.</b>
                   <p style={{ marginTop: 4 }}>Give a fist bump or a high five, and say one kind sentence about how your child stayed. Tomorrow&apos;s session is ready when you are.</p>
+                  {tester && <button className="pri full" style={{ marginTop: 8 }} onClick={() => setFinished(null)}>Tester: open the next day</button>}
                 </div>
               )}
               {hard && (
@@ -398,6 +477,27 @@ export default function Today({
                   <div className="h"><span>Support receipt</span><span>Non-advancing</span></div>
                   <p style={{ margin: "8px 0" }}>Today&apos;s ring is closed calmly so {learner.bravery_name} leaves the table feeling safe. Your counter stays at Session {viewS} of 7, so all 7 real sessions remain protected.</p>
                   <p className="note">Try Session {viewS} fresh tomorrow. The three Freeze Questions will appear here once written.</p>
+                </div>
+              )}
+
+              {!closed && useBase && !locked && rounds >= 1 && !allDone && (
+                <div className="basebox">
+                  {baseWords === null ? (
+                    <>
+                      <b>Baseline: how many words did your child write in Round 1?</b>
+                      <div className="stepper">
+                        <button onClick={() => setBaseDraft((n) => Math.max(1, n - 1))} aria-label="One less word">−</button>
+                        <b>{baseDraft}</b>
+                        <button onClick={() => setBaseDraft((n) => Math.min(Math.max(1, storyCount), n + 1))} aria-label="One more word">+</button>
+                      </div>
+                      <button className="pri full" onClick={() => { setBaseWords(baseDraft); try { localStorage.setItem(`ki-base-${learner.id}-${viewW}`, String(baseDraft)); } catch { /* optional */ } }}>Set baseline: {baseDraft} {baseDraft === 1 ? "word" : "words"}</button>
+                    </>
+                  ) : (
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                      <span><b>Baseline: {baseWords} {baseWords === 1 ? "word" : "words"}</b></span>
+                      <button onClick={() => { setBaseDraft(baseWords); setBaseWords(null); }}>Change</button>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -439,7 +539,14 @@ export default function Today({
                     <h2>{reading ? "Story · reading" : "Chapter · read, then copy"}</h2>
                     <h3 className="stitle">{c.story_title}</h3>
                     {c.theme && <p className="theme">{c.theme}</p>}
-                    <Paragraphs text={c.story_text} />
+                    {showHl && baseWords !== null ? (
+                      <>
+                        <p className="hlkey"><span className="hb">Green</span> is the baseline. <span className="ha">Gold</span> is today&apos;s extra letters.</p>
+                        <Highlighted text={c.story_text} baseWords={Math.min(baseWords, storyCount)} addLetters={addNow} />
+                      </>
+                    ) : (
+                      <Paragraphs text={c.story_text} />
+                    )}
                     {c.epigraph_text && <p className="note"><i>{c.epigraph_text}</i>{c.epigraph_source ? ` — ${c.epigraph_source}` : ""}</p>}
                   </div>
                   <div className="card">
@@ -517,6 +624,9 @@ export default function Today({
           <button key={k} aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>{icon}<span>{l}</span></button>
         ))}
       </nav>
+      {finished && awardOpen && finished.s === 7 && (
+        <AwardPopup week={finished.w} medal={finished.medal} last={finished.w === 13} onClose={() => setAwardOpen(false)} />
+      )}
     </div>
   );
 }
