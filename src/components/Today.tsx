@@ -228,6 +228,7 @@ export default function Today({
   const [recs, setRecs] = useState<(DayRec | null)[]>([null, null, null, null, null, null, null]);
   const [chapterWords, setChapterWords] = useState(0);
   const [syncTick, setSyncTick] = useState(0); // bumps when saved days arrive from the database
+  const idleRef = useRef(true); // true while no clock is running on this device
   const emptyRef = useRef(true); // true while nothing has been done yet today on this device
   const [toneOn, setToneOn] = useState(true);
   const started = useRef(Date.now());
@@ -330,11 +331,16 @@ export default function Today({
 
   // Saved days and today's progress come from the database, so a second device continues where the first stopped.
   useEffect(() => {
+    idleRef.current = sitStart === null && roundStart === null;
     emptyRef.current = viewW === learner.current_week && viewS === learner.current_session && rounds === 0 && baseWords === null && sitStart === null && roundStart === null;
   });
   useEffect(() => {
     let alive = true;
     async function syncFromDb() {
+      // If another device already moved the child to a new day, load that day here too.
+      const { data: lr } = await supabase.from("learners").select("current_week,current_session").eq("id", learner.id).maybeSingle();
+      if (!alive) return;
+      if (lr && (lr.current_week !== learner.current_week || lr.current_session !== learner.current_session)) { await onChange(); return; }
       const { data } = await supabase
         .from("day_progress")
         .select("week_number,session_number,base_words,rounds_done,round_finished,est_words,day_finished")
@@ -397,7 +403,8 @@ export default function Today({
     const onShow = () => { if (document.visibilityState === "visible") void syncFromDb(); };
     document.addEventListener("visibilitychange", onShow);
     window.addEventListener("focus", onShow);
-    return () => { alive = false; document.removeEventListener("visibilitychange", onShow); window.removeEventListener("focus", onShow); };
+    const poll = setInterval(() => { if (idleRef.current && document.visibilityState === "visible") void syncFromDb(); }, 15000);
+    return () => { alive = false; clearInterval(poll); document.removeEventListener("visibilitychange", onShow); window.removeEventListener("focus", onShow); };
   }, [learner.id, learner.current_week, learner.current_session]);
 
   // The clock uses real timestamps, so it stays correct if the phone screen sleeps.
