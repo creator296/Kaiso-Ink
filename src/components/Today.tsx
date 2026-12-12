@@ -223,6 +223,8 @@ export default function Today({
   const [fxKey, setFxKey] = useState(0);
   const [recs, setRecs] = useState<(DayRec | null)[]>([null, null, null, null, null, null, null]);
   const [chapterWords, setChapterWords] = useState(0);
+  const [syncTick, setSyncTick] = useState(0); // bumps when saved days arrive from the database
+  const emptyRef = useRef(true); // true while nothing has been done yet today on this device
   const [toneOn, setToneOn] = useState(true);
   const started = useRef(Date.now());
 
@@ -320,7 +322,53 @@ export default function Today({
       }
     } catch { /* optional */ }
     setChapterWords(sum);
-  }, [learner.id, viewW, finished, learner.current_session]);
+  }, [learner.id, viewW, finished, learner.current_session, syncTick]);
+
+  // Saved days and today's progress come from the database, so a second device continues where the first stopped.
+  useEffect(() => {
+    emptyRef.current = viewW === learner.current_week && viewS === learner.current_session && rounds === 0 && baseWords === null && sitStart === null && roundStart === null;
+  });
+  useEffect(() => {
+    let alive = true;
+    async function syncFromDb() {
+      const { data } = await supabase
+        .from("day_progress")
+        .select("week_number,session_number,base_words,rounds_done,round_finished,est_words,day_finished")
+        .eq("learner_id", learner.id);
+      if (!alive || !data) return;
+      let changed = false;
+      const lastBase: Record<number, { s: number; b: number }> = {};
+      let live: { b: number | null; n: number; rd: boolean } | null = null;
+      try {
+        for (const row of data) {
+          if (row.base_words !== null && (!lastBase[row.week_number] || row.session_number > lastBase[row.week_number].s)) lastBase[row.week_number] = { s: row.session_number, b: row.base_words };
+          if (row.day_finished && row.est_words !== null) {
+            const k = `ki-day-${learner.id}-${row.week_number}-${row.session_number}`;
+            const v = JSON.stringify({ b: row.base_words ?? 0, n: row.rounds_done, w: row.est_words });
+            if (localStorage.getItem(k) !== v) { localStorage.setItem(k, v); changed = true; }
+          } else if (row.week_number === learner.current_week && row.session_number === learner.current_session && row.rounds_done > 0) {
+            live = { b: row.base_words, n: row.rounds_done, rd: row.round_finished };
+          }
+        }
+        for (const [w, v] of Object.entries(lastBase)) {
+          const k = `ki-base-${learner.id}-${w}`;
+          if (localStorage.getItem(k) !== String(v.b)) { localStorage.setItem(k, String(v.b)); }
+        }
+      } catch { /* optional */ }
+      if (changed) setSyncTick((t) => t + 1);
+      if (live && emptyRef.current) {
+        const l = live;
+        setRounds(l.n);
+        setRoundDone(l.rd);
+        if (l.b !== null) setBaseWords(l.b);
+      }
+    }
+    void syncFromDb();
+    const onShow = () => { if (document.visibilityState === "visible") void syncFromDb(); };
+    document.addEventListener("visibilitychange", onShow);
+    window.addEventListener("focus", onShow);
+    return () => { alive = false; document.removeEventListener("visibilitychange", onShow); window.removeEventListener("focus", onShow); };
+  }, [learner.id, learner.current_week, learner.current_session]);
 
   // The clock uses real timestamps, so it stays correct if the phone screen sleeps.
   useEffect(() => {
@@ -405,6 +453,10 @@ export default function Today({
   function saveLive(b: number | null, n: number, rd: boolean) {
     if (!isCurrent) return;
     try { localStorage.setItem(`ki-live-${learner.id}-${viewW}-${viewS}`, JSON.stringify({ b, n, rd })); } catch { /* optional */ }
+    void supabase.from("day_progress").upsert(
+      { learner_id: learner.id, week_number: viewW, session_number: viewS, base_words: b, rounds_done: n, round_finished: rd, updated_at: new Date().toISOString() },
+      { onConflict: "learner_id,week_number,session_number" },
+    );
   }
 
   function completeRound(auto: boolean) {
@@ -446,6 +498,12 @@ export default function Today({
         try { localStorage.setItem(`ki-day-${learner.id}-${learner.current_week}-${learner.current_session}`, JSON.stringify({ b: baseWords, n: rounds, w: estWords(baseWords, rounds, step, unitName) })); } catch { /* optional */ }
       }
       try { localStorage.removeItem(`ki-live-${learner.id}-${learner.current_week}-${learner.current_session}`); } catch { /* optional */ }
+      if (baseWords !== null && rounds >= 1) {
+        void supabase.from("day_progress").upsert(
+          { learner_id: learner.id, week_number: learner.current_week, session_number: learner.current_session, base_words: baseWords, rounds_done: rounds, round_finished: true, est_words: estWords(baseWords, rounds, step, unitName), day_finished: true, updated_at: new Date().toISOString() },
+          { onConflict: "learner_id,week_number,session_number" },
+        );
+      }
       setFinished({ w: learner.current_week, s: learner.current_session, medal: cfg?.medal_title ?? null });
       setAwardOpen(learner.current_session === 7);
       setMsg("");
