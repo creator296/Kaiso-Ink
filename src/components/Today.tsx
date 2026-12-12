@@ -378,6 +378,14 @@ export default function Today({
         }
       } catch { /* optional */ }
       if (changed) setSyncTick((t) => t + 1);
+      // Suggest yesterday's baseline + 1 from the database, so a new device does not start at 5.
+      if (emptyRef.current) {
+        let prev: { s: number; b: number } | null = null;
+        for (const row of data) {
+          if (row.week_number === learner.current_week && row.session_number < learner.current_session && row.base_words !== null && (!prev || row.session_number > prev.s)) prev = { s: row.session_number, b: row.base_words };
+        }
+        if (prev) setBaseDraft(prev.b + 1);
+      }
       if (live && emptyRef.current) {
         const l = live;
         setRounds(l.n);
