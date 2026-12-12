@@ -100,7 +100,8 @@ label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 .hlkey{font-size:13px;margin:10px 0 0;color:var(--mute);text-align:center}
 .basebox{margin-top:10px;padding:12px;border:1px solid #6ee7b788;border-radius:14px;background:#6ee7b712}
 .basebox .stepper{display:flex;align-items:center;justify-content:center;gap:14px;margin:8px 0}
-.basebox .stepper button{width:48px;height:48px;font-size:26px}
+.basebox .stepper button{width:48px;height:48px;font-size:26px;padding:0}
+.basebox .stepper button[aria-label^="Ten"]{font-size:17px}
 .basebox .stepper b{font-size:30px;min-width:56px;text-align:center}
 .rain{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:60}
 .rain span{position:absolute;top:-50px;animation:rainfall ease-in forwards}

@@ -98,20 +98,20 @@ function WeeklyGraphic({ id, track, viewW, currentW, liveWords, refresh }: { id:
     return sum;
   }), [id, viewW, refresh]);
   const sitMin = track === "younger" ? 20 : 30;
-  const val = (w: number) => (w >= 3 && w <= 12 ? totals[w - 1] + (w === viewW ? liveWords : 0) : 0);
+  const val = (w: number) => (w >= 3 && w <= 13 ? totals[w - 1] + (w === viewW ? liveWords : 0) : 0);
   const top = Math.max(1, ...Array.from({ length: 13 }, (_, i) => val(i + 1)));
   const thisW = val(viewW);
-  const lastW = viewW >= 4 && viewW <= 12 ? val(viewW - 1) : 0;
+  const lastW = viewW >= 4 && viewW <= 13 ? val(viewW - 1) : 0;
   // Running total of every writing week up to the week being viewed (Week 3 onward).
   let allSoFar = 0, weeksCounted = 0;
-  for (let w = 3; w <= Math.min(viewW, 12); w++) { const v = val(w); if (v > 0) { allSoFar += v; weeksCounted++; } }
+  for (let w = 3; w <= Math.min(viewW, 13); w++) { const v = val(w); if (v > 0) { allSoFar += v; weeksCounted++; } }
   return (
     <div className="card progress weekly">
       <h2>Your child&apos;s weeks</h2>
       <div className="stairs" role="img" aria-label="Estimated words written in each of the 13 weeks">
         {Array.from({ length: 13 }, (_, i) => {
           const w = i + 1;
-          const isWords = w >= 3 && w <= 12;
+          const isWords = w >= 3 && w <= 13;
           const v = val(w);
           if (!isWords) {
             return (
@@ -131,13 +131,13 @@ function WeeklyGraphic({ id, track, viewW, currentW, liveWords, refresh }: { id:
         })}
       </div>
       <div className="stat">
-        {viewW >= 3 && viewW <= 12 && thisW > 0 && <div><b>{thisW}</b>words this week so far</div>}
+        {viewW >= 3 && viewW <= 13 && thisW > 0 && <div><b>{thisW}</b>words this week so far</div>}
         {lastW > 0 && <div><b>{lastW}</b>words last week</div>}
         {lastW > 0 && thisW > lastW && <div><b>+{thisW - lastW}</b>more than last week</div>}
         {weeksCounted >= 2 && <div><b>{allSoFar}</b>words in all {weeksCounted} writing weeks so far</div>}
       </div>
       <p className="note" style={{ margin: "8px 0 0" }}>
-        Weeks 1, 2 and 13 are sit time ({sitMin} minutes). Weeks 3 to 12 show estimated words, counted from the baseline and the extra letters. Your child is only compared with your child.
+        Weeks 1 and 2 are sit time ({sitMin} minutes). Weeks 3 to 12 show estimated words, counted from the baseline and the extra letters. Week 13 shows the words you counted. Your child is only compared with your child.
       </p>
     </div>
   );
@@ -160,6 +160,7 @@ function howItWorks(cfg: WeekConfig, step: number, win: number): string[] {
       `Set aside up to ${t}. The timer is a helper, not a deadline.`,
       "Tap Start round. Sit beside your child and stay quiet. Do not correct as they write.",
       "When your child is done, or time is up, tap Target reached.",
+      "Count the words and enter the number. The first day is the baseline. After that, the aim is one more word each day, shown in gold.",
       "Do the small job together. Keep sitting until the sit clock ends, then tap Complete today.",
     ];
   return [
@@ -376,7 +377,7 @@ export default function Today({
           const [w, sNo] = k.slice(prefix.length).split("-").map(Number);
           const rec = JSON.parse(localStorage.getItem(k) ?? "null") as { b: number; n: number; w: number } | null;
           if (!rec || !(w >= 1 && w <= 13 && sNo >= 1 && sNo <= 7) || have.has(`${w}-${sNo}`)) continue;
-          up.push({ learner_id: learner.id, week_number: w, session_number: sNo, base_words: rec.b >= 1 && rec.b <= 500 ? rec.b : null, rounds_done: Math.min(20, Math.max(0, rec.n)), round_finished: true, est_words: rec.w, day_finished: true, updated_at: new Date().toISOString() });
+          up.push({ learner_id: learner.id, week_number: w, session_number: sNo, base_words: rec.b >= 1 && rec.b <= 2000 ? rec.b : null, rounds_done: Math.min(20, Math.max(0, rec.n)), round_finished: true, est_words: rec.w, day_finished: true, updated_at: new Date().toISOString() });
         }
         if (up.length) {
           const { error } = await supabase.from("day_progress").upsert(up, { onConflict: "learner_id,week_number,session_number" });
@@ -453,7 +454,14 @@ export default function Today({
   const roundLeft = ceiling - roundSec;
   const sitLeft = sitWindow - sitSec;
   const last10 = reading ? sitting && sitLeft > 0 && sitLeft <= 10 : running && roundLeft > 0 && roundLeft <= 10;
-  const canComplete = sitDone && (reading || allDone);
+  // Week 13: one round a day. The first counted day is the baseline, then one more word each day.
+  const harvest = !reading && viewW === 13;
+  const first13 = harvest ? recs.findIndex((r, i) => r !== null && i < viewS - 1) : -1;
+  const base13 = first13 >= 0 ? recs[first13]!.w : null;
+  const extra13 = base13 !== null ? viewS - 1 - first13 : 0;
+  const goal13 = base13 !== null ? base13 + extra13 : null;
+  const needCount = harvest && allDone && baseWords === null;
+  const canComplete = sitDone && (reading || (allDone && !needCount));
   const useBase = !reading && viewW !== 13 && !!cfg && cfg.round_step_unit !== "none" && step > 0;
   const needBase = useBase && rounds >= 1 && baseWords === null && !allDone;
   const storyCount = content ? plainWords(content.story_text).length : 0;
@@ -461,6 +469,10 @@ export default function Today({
   const roundNo = Math.min(rounds + (roundDone || allDone ? 0 : 1), total);
   const addNow = rounds * step; // extra letters for the round that is next or running
   const showHl = useBase && baseWords !== null && !allDone && rounds >= 1;
+  useEffect(() => {
+    if (harvest && baseWords === null) setBaseDraft(goal13 ?? 50);
+  }, [harvest, goal13, baseWords, rounds, viewS]);
+  const gold13 = content && base13 !== null ? plainWords(content.story_text).slice(base13, base13 + extra13).join("").replace(/[^A-Za-z]/g, "").length : 0;
 
   function pauseAll() {
     const t = Date.now();
@@ -565,9 +577,13 @@ export default function Today({
   const ringCls = closed ? "ringcard teal" : last10 ? "ringcard amber" : timerDone ? "ringcard teal" : "ringcard";
 
   let target: string;
-  if (reading) target = readingDone ? "Reading finished. Keep sitting calmly: coloring or the spoken question, then the small job." : "Read together. Nobody writes today.";
+  if (harvest) {
+    target = needCount ? "Count the words and enter the number below."
+      : allDone ? "Words saved. Keep sitting calmly until the sit clock ends."
+      : goal13 !== null ? `Today's target: ${goal13} words (baseline ${base13} + ${extra13}). The gold marks the new words.`
+      : "One long, calm round. Today is your child's baseline for this week.";
+  } else if (reading) target = readingDone ? "Reading finished. Keep sitting calmly: coloring or the spoken question, then the small job." : "Read together. Nobody writes today.";
   else if (allDone) target = sitDone ? "All rounds and the sit are done." : "All rounds done. Keep sitting calmly until the sit clock ends.";
-  else if (viewW === 13) target = "One long, calm round. Or two shorter rounds. You choose.";
   else if (!useBase) target = rounds === 0 ? "Round 1: your child's own baseline." : `Next: Round ${rounds + 1}: a little more than the last round.`;
   else if (rounds === 0) target = "Round 1: your child's own baseline. When it ends, enter how many words they wrote.";
   else if (needBase) target = "Enter the baseline first: how many words did your child write in Round 1?";
@@ -656,7 +672,7 @@ export default function Today({
                           <div className="k">Round {Math.min(rounds + (roundDone || allDone ? 0 : 1), total)} of {total}{roundDone || allDone ? " done" : ""}</div>
                           <div className="big">{mmss(roundSec)}</div>
                           <div className="of">of {mmss(ceiling)}</div>
-                          <span className={`chip${last10 ? " amber" : roundDone ? " teal" : ""}`}>{roundDone ? "Round done" : roundNo <= 1 ? "baseline" : `+${(roundNo - 1) * step} ${unitLabel((roundNo - 1) * step, unitName)}`}</span>
+                          <span className={`chip${last10 ? " amber" : roundDone ? " teal" : ""}`}>{roundDone ? "Round done" : harvest && extra13 > 0 ? `+${extra13} ${extra13 === 1 ? "word" : "words"}` : roundNo <= 1 ? "baseline" : `+${(roundNo - 1) * step} ${unitLabel((roundNo - 1) * step, unitName)}`}</span>
                         </>
                       )
                     )}
@@ -692,6 +708,29 @@ export default function Today({
                   <div className="h"><span>Support receipt</span><span>Non-advancing</span></div>
                   <p style={{ margin: "8px 0" }}>Today&apos;s ring is closed calmly so {learner.bravery_name} leaves the table feeling safe. Your counter stays at Session {viewS} of 7, so all 7 real sessions remain protected.</p>
                   <p className="note">Try Session {viewS} fresh tomorrow. The three Freeze Questions will appear here once written.</p>
+                </div>
+              )}
+
+              {!closed && harvest && !locked && rounds >= 1 && (
+                <div className="basebox">
+                  {baseWords === null ? (
+                    <>
+                      <b>How many words did your child write today?</b>
+                      <div className="stepper">
+                        <button onClick={() => setBaseDraft((n) => Math.max(1, n - 10))} aria-label="Ten words less">−10</button>
+                        <button onClick={() => setBaseDraft((n) => Math.max(1, n - 1))} aria-label="One less word">−</button>
+                        <b>{baseDraft}</b>
+                        <button onClick={() => setBaseDraft((n) => Math.min(2000, n + 1))} aria-label="One more word">+</button>
+                        <button onClick={() => setBaseDraft((n) => Math.min(2000, n + 10))} aria-label="Ten words more">+10</button>
+                      </div>
+                      <button className="pri full" onClick={() => { setBaseWords(baseDraft); saveLive(baseDraft, rounds, roundDone); }}>Save: {baseDraft} {baseDraft === 1 ? "word" : "words"}</button>
+                    </>
+                  ) : (
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                      <span><b>Today: {baseWords} {baseWords === 1 ? "word" : "words"}</b></span>
+                      <button onClick={() => { setBaseDraft(baseWords); setBaseWords(null); saveLive(null, rounds, roundDone); }}>Change</button>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -766,7 +805,9 @@ export default function Today({
                     <h2>{reading ? "Story · reading" : "Chapter · read, then copy"}</h2>
                     <h3 className="stitle">{c.story_title}</h3>
                     {c.theme && <p className="theme">{c.theme}</p>}
-                    {showHl && baseWords !== null ? (
+                    {harvest && base13 !== null && !allDone ? (
+                      <Highlighted text={c.story_text} baseWords={Math.min(base13, storyCount)} addLetters={gold13} />
+                    ) : showHl && baseWords !== null ? (
                       <>
                         <Highlighted text={c.story_text} baseWords={Math.min(baseWords, storyCount)} addLetters={addNow} />
                       </>
@@ -775,7 +816,7 @@ export default function Today({
                     )}
                     {c.epigraph_text && <p className="note"><i>{c.epigraph_text}</i>{c.epigraph_source ? ` — ${c.epigraph_source}` : ""}</p>}
                   </div>
-                  {!reading && viewW !== 13 ? (
+                  {!reading ? (
                     <div className="card progress">
                       <h2>Your child&apos;s words this week</h2>
                       {(() => {
@@ -810,7 +851,7 @@ export default function Today({
                               {viewS > 1 && vals[0] > 0 && vals[viewS - 1] > vals[0] && <div><b>+{vals[viewS - 1] - vals[0]}</b>more than Day 1</div>}
                             </div>
                             <p className="note" style={{ margin: "8px 0 0" }}>
-                              These are close estimates, counted from the baseline and the extra letters. Every bar is a day your child stayed and finished.
+                              {harvest ? "These are the words you counted. Every bar is a day your child stayed and finished." : "These are close estimates, counted from the baseline and the extra letters. Every bar is a day your child stayed and finished."}
                             </p>
                           </>
                         );
