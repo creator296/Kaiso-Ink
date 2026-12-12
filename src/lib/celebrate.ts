@@ -22,7 +22,7 @@ export const CELEBRATIONS: Celebration[] = [
   { word: "Bright work", icon: "✨", fx: "confetti", emojis: [], move: "pop" },
   { word: "Hooray", icon: "🥳", fx: "rain", emojis: ["🥳", "🎉", "🎊"], move: "dance" },
   { word: "You kept your word", icon: "🌈", fx: "rain", emojis: ["🌈", "⭐", "💫"], move: "pop" },
-  { word: "Nice and steady", icon: "🐢", fx: "rain", emojis: ["🐢", "🌿", "🍀"], move: "jiggle" },
+  { word: "Brave and steady", icon: "🛡️", fx: "rain", emojis: ["⭐", "🌟"], move: "jiggle" },
   { word: "Giggle time", icon: "😄", fx: "rain", emojis: ["😂", "😄", "😆", "🤩"], move: "jiggle" },
 ];
 
