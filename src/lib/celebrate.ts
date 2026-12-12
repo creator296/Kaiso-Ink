@@ -17,7 +17,7 @@ export const CELEBRATIONS: Celebration[] = [
   { word: "Calm and strong", icon: "🌊", fx: "rain", emojis: ["🌊", "💧", "✨"], move: "jiggle" },
   { word: "One more done", icon: "✅", fx: "confetti", emojis: [], move: "pop" },
   { word: "You followed through", icon: "🤝", fx: "mix", emojis: ["😊", "😄", "👍"], move: "dance" },
-  { word: "You showed up", icon: "🪑", fx: "rain", emojis: ["😊", "😃", "😄", "😁"], move: "jiggle" },
+  { word: "You showed up", icon: "🐘", fx: "rain", emojis: ["🐘", "🦅", "🐯", "⭐"], move: "jiggle" },
   { word: "Hand power", icon: "✍️", fx: "rain", emojis: ["✍️", "⭐", "💫"], move: "dance" },
   { word: "Bright work", icon: "✨", fx: "confetti", emojis: [], move: "pop" },
   { word: "Hooray", icon: "🥳", fx: "rain", emojis: ["🥳", "🎉", "🎊"], move: "dance" },
