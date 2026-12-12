@@ -399,7 +399,7 @@ export default function Today({
     setRounds((r) => Math.min(total, r + 1));
     setRoundDone(true);
     chime();
-    setMsg(auto ? "Time is up. The timer is only a helper." : "You completed that round.");
+    setMsg(auto ? "Round time is up. Keep sitting calmly until the sit clock ends." : "You completed that round.");
   }
 
   function finishSit() {
@@ -456,11 +456,11 @@ export default function Today({
   if (reading) target = readingDone ? "Reading finished. Keep sitting calmly: coloring or the spoken question, then the small job." : "Read together. Nobody writes today.";
   else if (allDone) target = sitDone ? "All rounds and the sit are done." : "All rounds done. Keep sitting calmly until the sit clock ends.";
   else if (viewW === 13) target = "One long, calm round. Or two shorter rounds. You choose.";
-  else if (!useBase) target = rounds === 0 ? "Round 1: your child's own baseline." : `Round ${rounds + 1}: a little more than the last round.`;
+  else if (!useBase) target = rounds === 0 ? "Round 1: your child's own baseline." : `Next: Round ${rounds + 1}: a little more than the last round.`;
   else if (rounds === 0) target = "Round 1: your child's own baseline. When it ends, enter how many words they wrote.";
   else if (needBase) target = "Enter the baseline first: how many words did your child write in Round 1?";
-  else if (baseWords !== null && baseWords + (addNow > 0 ? 1 : 0) > storyCount) target = `Round ${rounds + 1}: you reached the end of the text. Keep going and beat the clock.`;
-  else target = `Round ${rounds + 1}: ${baseWords} ${baseWords === 1 ? "word" : "words"} + ${addNow} ${unitLabel(addNow, unitName)}. The gold marks the target on the chapter.`;
+  else if (baseWords !== null && baseWords + (addNow > 0 ? 1 : 0) > storyCount) target = `Next: Round ${rounds + 1}: you reached the end of the text. Keep going and beat the clock.`;
+  else target = `Next: Round ${rounds + 1}: ${baseWords} ${baseWords === 1 ? "word" : "words"} + ${addNow} ${unitLabel(addNow, unitName)}. The gold marks the target on the chapter.`;
 
   let mainLabel = "Start";
   let mainAction: () => void = startSit;
@@ -541,7 +541,7 @@ export default function Today({
                         </>
                       ) : (
                         <>
-                          <div className="k">Round {Math.min(rounds + (roundDone || allDone ? 0 : 1), total)} of {total}</div>
+                          <div className="k">Round {Math.min(rounds + (roundDone || allDone ? 0 : 1), total)} of {total}{roundDone || allDone ? " done" : ""}</div>
                           <div className="big">{mmss(roundSec)}</div>
                           <div className="of">of {mmss(ceiling)}</div>
                           <span className={`chip${last10 ? " amber" : roundDone ? " teal" : ""}`}>{roundDone ? "Round done" : roundNo <= 1 ? "baseline" : `+${(roundNo - 1) * step} ${unitLabel((roundNo - 1) * step, unitName)}`}</span>
@@ -677,8 +677,6 @@ export default function Today({
                         const stair = (v: number) => (pos.length < 2 || top === lo ? 45 : Math.round(18 + (50 * (v - lo)) / (top - lo)));
                         const done = recs.filter(Boolean) as DayRec[];
                         const weekTotal = done.reduce((a, r) => a + r.w, 0);
-                        const first = done.length ? done[0].w : 0;
-                        const last = done.length ? done[done.length - 1].w : 0;
                         return (
                           <>
                             <div className="stairs" role="img" aria-label="Words written each day this week">
@@ -697,7 +695,7 @@ export default function Today({
                                 const yest = viewS > 1 ? vals[viewS - 2] : 0;
                                 return today > 0 && yest > 0 && today > yest ? <div><b>+{today - yest}</b>more than yesterday</div> : null;
                               })()}
-                              {done.length >= 2 && last > first && <div><b>+{last - first}</b>more than Day 1</div>}
+                              {viewS > 1 && vals[0] > 0 && vals[viewS - 1] > vals[0] && <div><b>+{vals[viewS - 1] - vals[0]}</b>more than Day 1</div>}
                               {chapterWords > 0 && <div><b>{chapterWords + (live > 0 ? live : 0)}</b>words so far in the chapter</div>}
                             </div>
                             <p className="note" style={{ margin: "8px 0 0" }}>
