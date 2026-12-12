@@ -282,6 +282,15 @@ export default function Today({
       const last = Number(localStorage.getItem(`ki-base-${learner.id}-${viewW}`));
       setBaseDraft(last >= 1 ? last + 1 : 5); // each day starts one word higher than yesterday
     } catch { setBaseDraft(5); }
+    // Pick up where the day was left (baseline and rounds), so a reload does not lose the green and gold marks.
+    try {
+      const raw = localStorage.getItem(`ki-live-${learner.id}-${viewW}-${viewS}`);
+      if (raw) {
+        const v = JSON.parse(raw) as { b: number | null; n: number; rd: boolean };
+        if (typeof v.n === "number" && v.n > 0) { setRounds(v.n); setRoundDone(!!v.rd); }
+        if (typeof v.b === "number" && v.b >= 1) setBaseWords(v.b);
+      }
+    } catch { /* optional */ }
   }, [viewW, viewS, learner.id]);
 
   // The parent board starts open on Day 1 of each week; after that it remembers what the parent chose.
@@ -387,9 +396,15 @@ export default function Today({
     const t = Date.now();
     setNow(t);
     if (sitStart === null && !sitDone) setSitStart(t);
-    if (roundDone) { setRoundBase(0); setRoundDone(false); }
+    if (roundDone) { setRoundBase(0); setRoundDone(false); saveLive(baseWords, rounds, false); }
     setRoundStart(t);
     setMsg("");
+  }
+
+  // Remember the baseline and round count of today on this device (the timers are not saved).
+  function saveLive(b: number | null, n: number, rd: boolean) {
+    if (!isCurrent) return;
+    try { localStorage.setItem(`ki-live-${learner.id}-${viewW}-${viewS}`, JSON.stringify({ b, n, rd })); } catch { /* optional */ }
   }
 
   function completeRound(auto: boolean) {
@@ -398,6 +413,7 @@ export default function Today({
     setRoundStart(null);
     setRounds((r) => Math.min(total, r + 1));
     setRoundDone(true);
+    saveLive(baseWords, Math.min(total, rounds + 1), true);
     chime();
     setMsg(auto ? "Round time is up. Keep sitting calmly until the sit clock ends." : "You completed that round.");
   }
@@ -429,6 +445,7 @@ export default function Today({
       if (baseWords !== null && rounds >= 1) {
         try { localStorage.setItem(`ki-day-${learner.id}-${learner.current_week}-${learner.current_session}`, JSON.stringify({ b: baseWords, n: rounds, w: estWords(baseWords, rounds, step, unitName) })); } catch { /* optional */ }
       }
+      try { localStorage.removeItem(`ki-live-${learner.id}-${learner.current_week}-${learner.current_session}`); } catch { /* optional */ }
       setFinished({ w: learner.current_week, s: learner.current_session, medal: cfg?.medal_title ?? null });
       setAwardOpen(learner.current_session === 7);
       setMsg("");
@@ -593,12 +610,12 @@ export default function Today({
                         <b>{baseDraft}</b>
                         <button onClick={() => setBaseDraft((n) => Math.min(Math.max(1, storyCount), n + 1))} aria-label="One more word">+</button>
                       </div>
-                      <button className="pri full" onClick={() => { setBaseWords(baseDraft); try { localStorage.setItem(`ki-base-${learner.id}-${viewW}`, String(baseDraft)); } catch { /* optional */ } }}>Set baseline: {baseDraft} {baseDraft === 1 ? "word" : "words"}</button>
+                      <button className="pri full" onClick={() => { setBaseWords(baseDraft); saveLive(baseDraft, rounds, roundDone); try { localStorage.setItem(`ki-base-${learner.id}-${viewW}`, String(baseDraft)); } catch { /* optional */ } }}>Set baseline: {baseDraft} {baseDraft === 1 ? "word" : "words"}</button>
                     </>
                   ) : (
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                       <span><b>Baseline: {baseWords} {baseWords === 1 ? "word" : "words"}</b></span>
-                      <button onClick={() => { setBaseDraft(baseWords); setBaseWords(null); }}>Change</button>
+                      <button onClick={() => { setBaseDraft(baseWords); setBaseWords(null); saveLive(null, rounds, roundDone); }}>Change</button>
                     </div>
                   )}
                   {baseWords !== null && showHl && (
