@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { finaleFor, type FxKind } from "@/lib/celebrate";
+import { supabase, type Learner } from "@/lib/supabase";
 
 const COLORS = ["#fbbf24", "#34d399", "#38bdf8", "#f472b6", "#a78bfa", "#fb923c"];
 
@@ -99,6 +101,41 @@ export function AwardPopup({
         {last && medal && <p className="note">{medal}</p>}
         <button className="pri full" onClick={onClose}>Continue</button>
       </div>
+    </div>
+  );
+}
+
+// The child's collection: 13 weekly badges. A badge is a shadow until its week is finished.
+export function BadgeShelf({ learner }: { learner: Learner }) {
+  const [names, setNames] = useState<Record<number, string>>({});
+  const [allDone, setAllDone] = useState(false); // Week 13, Day 7 finished
+  const [open, setOpen] = useState<number | null>(null);
+
+  useEffect(() => {
+    void supabase.from("curriculum_config").select("week_number,medal_title").eq("level", 1).eq("track", learner.track)
+      .then(({ data }) => setNames(Object.fromEntries((data ?? []).map((r) => [r.week_number, r.medal_title ?? ""]))));
+    void supabase.from("day_progress").select("day_finished").eq("learner_id", learner.id).eq("week_number", 13).eq("session_number", 7).maybeSingle()
+      .then(({ data }) => setAllDone(!!data?.day_finished));
+  }, [learner.id, learner.track, learner.completed_sessions_count]);
+
+  const earned = (w: number) => w < learner.current_week || (w === 13 && allDone);
+  const weeks = Array.from({ length: 13 }, (_, i) => i + 1);
+  const count = weeks.filter(earned).length;
+
+  return (
+    <div className="card">
+      <h2>Your child&apos;s badge collection</h2>
+      <p style={{ marginTop: 0 }}><b>{count} of 13</b> collected{count === 13 ? ". The whole set is complete!" : ". Finish a week to light up the next one."}</p>
+      <div className="shelf">
+        {weeks.map((w) => (
+          <button key={w} className={earned(w) ? "got" : "shadow"} disabled={!earned(w)} onClick={() => setOpen(w)}
+            aria-label={earned(w) ? `Week ${w} badge, collected` : `Week ${w} badge, not yet collected`}>
+            <span className="b" aria-hidden="true">{finaleFor(w).badge}</span>
+            <span className="t">{earned(w) && names[w] ? names[w].split(" · ")[0] : `Week ${w}`}</span>
+          </button>
+        ))}
+      </div>
+      {open !== null && <AwardPopup week={open} medal={names[open] || null} last={open === 13} onClose={() => setOpen(null)} />}
     </div>
   );
 }

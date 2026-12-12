@@ -141,3 +141,11 @@ label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 .weekly .stairs b{font-size:10px}
 .weekly .stairs em.sit{font-style:normal;font-size:10px;color:var(--mute);border:1px dashed #ffffff33;border-radius:6px;padding:2px 3px;margin-bottom:2px}
 .weekly .stairs em.sit.done{color:#34d399;border-color:#34d399}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.shelf button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:14px;min-width:0}
+.shelf .b{font-size:38px;line-height:1.1}
+.shelf .t{font-size:12px;line-height:1.25}
+.shelf .got{background:#f7b74922;border:2px solid #f7b749}
+.shelf .shadow{background:#ffffff0a;border:1px dashed #ffffff33;opacity:1;cursor:default}
+.shelf .shadow .b{filter:brightness(0) invert(1);opacity:.18}
+.shelf .shadow .t{color:var(--mute)}

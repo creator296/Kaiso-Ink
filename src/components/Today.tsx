@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase, type Content, type Learner, type WeekConfig } from "@/lib/supabase";
 import Rings from "./Rings";
 import { AwardIcon, BookletIcon, ClockIcon, NameBadge, PrinterIcon } from "./Icons";
-import { AwardPopup, Fx } from "./Celebrate";
+import { AwardPopup, BadgeShelf, Fx } from "./Celebrate";
 import { celebrationFor } from "@/lib/celebrate";
 
 // Focus Boosters are switched off for this first test. Set to true to bring them back.
@@ -917,13 +917,7 @@ export default function Today({
           <p>The cleaning and food weeks that set up your home before Week 1 will appear here.</p>
         </div>
       )}
-      {tab === "awards" && (
-        <div className="card">
-          <h2>Awards</h2>
-          <p>Week {viewW}: {daysDone} of 7 days done.</p>
-          {cfg?.medal_title && <p className="note" style={{ marginTop: 6 }}>Medal at 7 days: {cfg.medal_title}</p>}
-        </div>
-      )}
+      {tab === "awards" && <BadgeShelf learner={learner} />}
 
       <div style={{ textAlign: "center", marginTop: 8 }}>
         <button className="sec" onClick={onSwitch}>Switch child</button>
