@@ -102,6 +102,9 @@ function WeeklyGraphic({ id, track, viewW, currentW, liveWords, refresh }: { id:
   const top = Math.max(1, ...Array.from({ length: 13 }, (_, i) => val(i + 1)));
   const thisW = val(viewW);
   const lastW = viewW >= 4 && viewW <= 12 ? val(viewW - 1) : 0;
+  // Running total of every writing week up to the week being viewed (Week 3 onward).
+  let allSoFar = 0, weeksCounted = 0;
+  for (let w = 3; w <= Math.min(viewW, 12); w++) { const v = val(w); if (v > 0) { allSoFar += v; weeksCounted++; } }
   return (
     <div className="card progress weekly">
       <h2>Your child&apos;s weeks</h2>
@@ -131,6 +134,7 @@ function WeeklyGraphic({ id, track, viewW, currentW, liveWords, refresh }: { id:
         {viewW >= 3 && viewW <= 12 && thisW > 0 && <div><b>{thisW}</b>words this week so far</div>}
         {lastW > 0 && <div><b>{lastW}</b>words last week</div>}
         {lastW > 0 && thisW > lastW && <div><b>+{thisW - lastW}</b>more than last week</div>}
+        {weeksCounted >= 2 && <div><b>{allSoFar}</b>words in all {weeksCounted} writing weeks so far</div>}
       </div>
       <p className="note" style={{ margin: "8px 0 0" }}>
         Weeks 1, 2 and 13 are sit time ({sitMin} minutes). Weeks 3 to 12 show estimated words, counted from the baseline and the extra letters. Your child is only compared with your child.
@@ -789,7 +793,6 @@ export default function Today({
                                 return today > 0 && yest > 0 && today > yest ? <div><b>+{today - yest}</b>more than yesterday</div> : null;
                               })()}
                               {viewS > 1 && vals[0] > 0 && vals[viewS - 1] > vals[0] && <div><b>+{vals[viewS - 1] - vals[0]}</b>more than Day 1</div>}
-                              {chapterWords > 0 && <div><b>{chapterWords + (live > 0 ? live : 0)}</b>words so far in the chapter</div>}
                             </div>
                             <p className="note" style={{ margin: "8px 0 0" }}>
                               These are close estimates, counted from the baseline and the extra letters. Every bar is a day your child stayed and finished.
