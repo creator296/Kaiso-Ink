@@ -355,6 +355,24 @@ export default function Today({
           if (localStorage.getItem(k) !== String(v.b)) { localStorage.setItem(k, String(v.b)); }
         }
       } catch { /* optional */ }
+      // Days finished on this device before the database existed: send them up, so every device can show them.
+      try {
+        const have = new Set(data.filter((r) => r.day_finished).map((r) => `${r.week_number}-${r.session_number}`));
+        const up: Record<string, unknown>[] = [];
+        const prefix = `ki-day-${learner.id}-`;
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || !k.startsWith(prefix)) continue;
+          const [w, sNo] = k.slice(prefix.length).split("-").map(Number);
+          const rec = JSON.parse(localStorage.getItem(k) ?? "null") as { b: number; n: number; w: number } | null;
+          if (!rec || !(w >= 1 && w <= 13 && sNo >= 1 && sNo <= 7) || have.has(`${w}-${sNo}`)) continue;
+          up.push({ learner_id: learner.id, week_number: w, session_number: sNo, base_words: rec.b >= 1 && rec.b <= 500 ? rec.b : null, rounds_done: Math.min(20, Math.max(0, rec.n)), round_finished: true, est_words: rec.w, day_finished: true, updated_at: new Date().toISOString() });
+        }
+        if (up.length) {
+          const { error } = await supabase.from("day_progress").upsert(up, { onConflict: "learner_id,week_number,session_number" });
+          if (!error) changed = true;
+        }
+      } catch { /* optional */ }
       if (changed) setSyncTick((t) => t + 1);
       if (live && emptyRef.current) {
         const l = live;
