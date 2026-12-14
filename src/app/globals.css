@@ -149,3 +149,21 @@ label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 .shelf .shadow{background:#ffffff0a;border:1px dashed #ffffff33;opacity:1;cursor:default}
 .shelf .shadow .b{filter:brightness(0) invert(1);opacity:.18}
 .shelf .shadow .t{color:var(--mute)}
+.completion .k{font-size:13px;letter-spacing:.1em;font-weight:800;color:#f7b749}
+.completion .big-word{font-size:22px;line-height:1.3;margin:8px 0}
+.completion p{margin:8px 0}
+.certview,.certsheet{background:#fff;color:#14203a;border:3px double #b8860b;border-radius:8px;padding:28px 18px;text-align:center}
+.certview{margin-bottom:12px}
+.certbrand{font-weight:800;letter-spacing:.12em;margin-bottom:14px}
+.certtitle{font-size:24px;font-weight:800}
+.certname{font-size:32px;font-weight:800;margin:18px 0 10px}
+.certdate{margin-top:22px}
+.certsign{margin:44px auto 0;border-top:1px solid #14203a;max-width:240px;padding-top:4px;font-size:13px}
+.certfoot{margin-top:26px;font-size:11px}
+.certsheet{display:none}
+@media print{
+  body.printcert{background:#fff!important}
+  body.printcert .certsheet,body.printcert .certsheet div{display:block!important}
+  body.printcert .certsheet br{display:inline!important}
+  body.printcert .certsheet{margin:24px;padding:60px 30px}
+}

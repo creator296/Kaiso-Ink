@@ -6,6 +6,7 @@ import Rings from "./Rings";
 import { AwardIcon, BookletIcon, ClockIcon, NameBadge, PrinterIcon } from "./Icons";
 import { AwardPopup, BadgeShelf, Fx } from "./Celebrate";
 import { celebrationFor } from "@/lib/celebrate";
+import { Certificate, CompletionCard, useProgram } from "./Completion";
 
 // Focus Boosters are switched off for this first test. Set to true to bring them back.
 const BOOSTERS_ON = false;
@@ -443,7 +444,10 @@ export default function Today({
   const boost = BOOSTERS_ON && !!cfg?.booster_session_numbers?.includes(viewS);
   const step = boost ? cfg?.booster_round_step_value ?? 0 : cfg?.round_step_value ?? 0;
   const daysDone = viewW === learner.current_week ? learner.current_session - 1 : viewW < learner.current_week ? 7 : 0;
-  const locked = !!finished || hard || !isCurrent;
+  const program = useProgram(learner);
+  // Younger only: show the 13-week completion card instead of the daily card, also after a reload.
+  const showCompletion = learner.track === "younger" && ((finished?.w === 13 && finished.s === 7) || (program.done && isCurrent && viewW === 13 && viewS === 7));
+  const locked = !!finished || hard || !isCurrent || showCompletion;
   const allDone = rounds >= total;
   const running = roundStart !== null;
   const sitting = sitStart !== null;
@@ -571,7 +575,7 @@ export default function Today({
   }
 
   const c = content;
-  const closed = hard || !!finished;
+  const closed = hard || !!finished || showCompletion;
   const timerDone = reading ? sitDone : roundDone;
   const timerColor = timerDone ? "#c4b5fd" : last10 ? "var(--amber)" : "var(--c)";
   const ringCls = closed ? "ringcard teal" : last10 ? "ringcard amber" : timerDone ? "ringcard teal" : "ringcard";
@@ -655,9 +659,9 @@ export default function Today({
                   <div className="center">
                     {closed ? (
                       <>
-                        <div className="k" style={{ color: "var(--mist)" }}>{finished ? "DAY COMPLETE" : "CALM CLOSURE"}</div>
-                        <div className="big" style={{ fontSize: 20, lineHeight: 1.15, fontFamily: "inherit", maxWidth: 150, margin: "0 auto" }}>{finished ? `${celebrationFor(finished.w, finished.s).icon} ${celebrationFor(finished.w, finished.s).word}` : "Ring Closed"}</div>
-                        <span className="chip teal">{finished ? "Small win" : `Session ${viewS} of 7 held steady`}</span>
+                        <div className="k" style={{ color: "var(--mist)" }}>{showCompletion ? "PROGRAM" : finished ? "DAY COMPLETE" : "CALM CLOSURE"}</div>
+                        <div className="big" style={{ fontSize: 20, lineHeight: 1.15, fontFamily: "inherit", maxWidth: 150, margin: "0 auto" }}>{showCompletion ? "13 weeks complete" : finished ? `${celebrationFor(finished.w, finished.s).icon} ${celebrationFor(finished.w, finished.s).word}` : "Ring Closed"}</div>
+                        <span className="chip teal">{showCompletion ? "You finished" : finished ? "Small win" : `Session ${viewS} of 7 held steady`}</span>
                       </>
                     ) : (
                       reading ? (
@@ -692,7 +696,13 @@ export default function Today({
                 </div>
               </div>
 
-              {finished && (
+              {showCompletion && (
+                <>
+                  {finished && <Fx fx="confetti" emojis={[]} />}
+                  <CompletionCard name={learner.bravery_name} stats={program} onCertificate={() => { setTab("awards"); window.scrollTo(0, 0); }} />
+                </>
+              )}
+              {finished && !showCompletion && (
                 <div className="cele">
                   <Fx key={fxKey} fx={celebrationFor(finished.w, finished.s).fx} emojis={celebrationFor(finished.w, finished.s).emojis} />
                   <div className="big-word"><span className={celebrationFor(finished.w, finished.s).move}>{celebrationFor(finished.w, finished.s).icon}</span> {celebrationFor(finished.w, finished.s).word}</div>
@@ -917,7 +927,12 @@ export default function Today({
           <p>The cleaning and food weeks that set up your home before Week 1 will appear here.</p>
         </div>
       )}
-      {tab === "awards" && <BadgeShelf learner={learner} />}
+      {tab === "awards" && (
+        <>
+          {learner.track === "younger" && program.done && <Certificate name={learner.bravery_name} doneAt={program.doneAt} />}
+          <BadgeShelf learner={learner} />
+        </>
+      )}
 
       <div style={{ textAlign: "center", marginTop: 8 }}>
         <button className="sec" onClick={onSwitch}>Switch child</button>
@@ -929,7 +944,7 @@ export default function Today({
           <button key={k} aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>{icon}<span>{l}</span></button>
         ))}
       </nav>
-      {finished && awardOpen && finished.s === 7 && (
+      {finished && awardOpen && finished.s === 7 && !showCompletion && (
         <AwardPopup week={finished.w} medal={finished.medal} last={finished.w === 13} onClose={() => setAwardOpen(false)} />
       )}
     </div>
