@@ -144,7 +144,12 @@ function WeeklyGraphic({ id, track, viewW, currentW, liveWords, refresh }: { id:
   );
 }
 
-function howItWorks(cfg: WeekConfig, step: number, win: number): string[] {
+// Words added to the baseline each day: older group +2 from Week 8 on, everyone else +1.
+function dailyAdd(track: string, week: number): number {
+  return track === "older" && week >= 8 ? 2 : 1;
+}
+
+function howItWorks(cfg: WeekConfig, step: number, win: number, add = 1): string[] {
   const n = cfg.rounds_per_session, t = dur(cfg.ceiling_seconds), w = dur(win);
   if (cfg.week_mode === "reading_preview")
     return [
@@ -161,7 +166,7 @@ function howItWorks(cfg: WeekConfig, step: number, win: number): string[] {
       `Set aside up to ${t}. The timer is a helper, not a deadline.`,
       "Tap Start round. Sit beside your child and stay quiet. Do not correct as they write.",
       "When your child is done, or time is up, tap Target reached.",
-      "Count the words and enter the number. The first day is the baseline. After that, the aim is one more word each day, shown in gold.",
+      `Count the words and enter the number. The first day is the baseline. After that, the aim is ${add === 2 ? "two more words" : "one more word"} each day, shown in gold.`,
       "Do the small job together. Keep sitting until the sit clock ends, then tap Complete today.",
     ];
   return [
@@ -289,7 +294,7 @@ export default function Today({
     setBaseWords(null);
     try {
       const last = Number(localStorage.getItem(`ki-base-${learner.id}-${viewW}`));
-      setBaseDraft(last >= 1 ? last + 1 : 5); // each day starts one word higher than yesterday
+      setBaseDraft(last >= 1 ? last + dailyAdd(learner.track, viewW) : 5); // each day starts higher than yesterday (+1, or +2 for older from Week 8)
     } catch { setBaseDraft(5); }
     // Pick up where the day was left (baseline and rounds), so a reload does not lose the green and gold marks.
     try {
@@ -392,7 +397,7 @@ export default function Today({
         for (const row of data) {
           if (row.week_number === learner.current_week && row.session_number < learner.current_session && row.base_words !== null && (!prev || row.session_number > prev.s)) prev = { s: row.session_number, b: row.base_words };
         }
-        if (prev) setBaseDraft(prev.b + 1);
+        if (prev) setBaseDraft(prev.b + dailyAdd(learner.track, learner.current_week));
       }
       if (live && emptyRef.current) {
         const l = live;
@@ -458,11 +463,11 @@ export default function Today({
   const roundLeft = ceiling - roundSec;
   const sitLeft = sitWindow - sitSec;
   const last10 = reading ? sitting && sitLeft > 0 && sitLeft <= 10 : running && roundLeft > 0 && roundLeft <= 10;
-  // Week 13: one round a day. The first counted day is the baseline, then one more word each day.
+  // Week 13: one round a day. The first counted day is the baseline, then one more word each day (two for the older group).
   const harvest = !reading && viewW === 13;
   const first13 = harvest ? recs.findIndex((r, i) => r !== null && i < viewS - 1) : -1;
   const base13 = first13 >= 0 ? recs[first13]!.w : null;
-  const extra13 = base13 !== null ? viewS - 1 - first13 : 0;
+  const extra13 = base13 !== null ? (viewS - 1 - first13) * dailyAdd(learner.track, 13) : 0;
   const goal13 = base13 !== null ? base13 + extra13 : null;
   const needCount = harvest && allDone && baseWords === null;
   const canComplete = sitDone && (reading || (allDone && !needCount));
@@ -806,7 +811,7 @@ export default function Today({
                       {parentOpen && (
                         <>
                           <h2 style={{ marginTop: 8 }}>What to do today</h2>
-                          <ol className="how">{howItWorks(cfg, step, sitWindow).map((t, i) => <li key={i}>{t}</li>)}</ol>
+                          <ol className="how">{howItWorks(cfg, step, sitWindow, dailyAdd(learner.track, viewW)).map((t, i) => <li key={i}>{t}</li>)}</ol>
                         </>
                       )}
                     </div>
