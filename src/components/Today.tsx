@@ -244,6 +244,17 @@ export default function Today({
     const q = new URLSearchParams(window.location.search);
     const isTester = q.get("tester") === "1";
     setTester(isTester);
+    // Tester only: ?reset=1 clears this device's saved days, baselines and rounds (not the sign-in), then drops the word from the address.
+    if (isTester && q.get("reset") === "1") {
+      try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && (k.startsWith("ki-day-") || k.startsWith("ki-live-") || k.startsWith("ki-base-"))) localStorage.removeItem(k);
+        }
+      } catch { /* optional */ }
+      q.delete("reset");
+      window.history.replaceState(null, "", `${window.location.pathname}?${q.toString()}`);
+    }
     const m = Number(q.get("sit"));
     setTestSitMin(isTester && m >= 1 && m <= 30 ? Math.floor(m) : 0);
     const r = Number(q.get("rounds"));
